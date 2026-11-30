@@ -1,0 +1,90 @@
+[
+  {
+    "id": "t-a1",
+    "name": "Block A L1 Toilet",
+    "category": "toilet",
+    "building": "Block A",
+    "floor": "Level 1",
+    "latitude": 3.1281277,
+    "longitude": 101.6505407,
+    "opening_hours": null,
+    "status": null
+  },
+  {
+    "id": "t-a2",
+    "name": "Block A L2 Women's Toilet",
+    "category": "toilet",
+    "building": "Block A",
+    "floor": "Level 2",
+    "latitude": 3.128504,
+    "longitude": 101.650699,
+    "opening_hours": null,
+    "status": null
+  },
+  {
+    "id": "t-a3",
+    "name": "Block A L3 Men's Toilet",
+    "category": "toilet",
+    "building": "Block A",
+    "floor": "Level 3",
+    "latitude": 3.128498,
+    "longitude": 101.650636,
+    "opening_hours": null,
+    "status": null
+  },
+  {
+    "id": "t-b1",
+    "name": "Block B L1 Northwest Toilet",
+    "category": "toilet",
+    "building": "Block B",
+    "floor": "Level 1",
+    "latitude": 3.1285771,
+    "longitude": 101.6501276,
+    "opening_hours": null,
+    "status": null
+  },
+  {
+    "id": "t-b1-central",
+    "name": "Block B L1 Central Toilet",
+    "category": "toilet",
+    "building": "Block B",
+    "floor": "Level 1",
+    "latitude": 3.128403,
+    "longitude": 101.650117,
+    "opening_hours": null,
+    "status": null
+  },
+  {
+    "id": "t-b2",
+    "name": "Block B L2 Toilet",
+    "category": "toilet",
+    "building": "Block B",
+    "floor": "Level 2",
+    "latitude": 3.128609,
+    "longitude": 101.650334,
+    "opening_hours": null,
+    "status": null
+  },
+  {
+    "id": "t-b3",
+    "name": "Block B L3 Toilet",
+    "category": "toilet",
+    "building": "Block B",
+    "floor": "Level 3",
+    "latitude": 3.128581,
+    "longitude": 101.650327,
+    "opening_hours": null,
+    "status": null
+  },
+  {
+    "id": "w-a1",
+    "name": "Block A L1 Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block A",
+    "floor": "Level 1",
+    "latitude": 3.1281614,
+    "longitude": 101.6504877,
+    "opening_hours": null,
+    "status": null
+  }
+]
