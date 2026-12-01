@@ -23,7 +23,7 @@ CREATE TABLE FACILITY (
     latitude REAL NOT NULL CHECK (typeof(latitude) IN ('real', 'integer') AND latitude BETWEEN -90 AND 90),
     longitude REAL NOT NULL CHECK (typeof(longitude) IN ('real', 'integer') AND longitude BETWEEN -180 AND 180),
     opening_hours TEXT,
-    status TEXT NOT NULL CHECK (length(trim(status)) > 0),
+    status TEXT NOT NULL CHECK (status IN ('operational', 'maintenance', 'inactive')),
     last_verified_at TEXT
 );
 
@@ -35,7 +35,7 @@ CREATE TABLE ISSUE_REPORT (
     latitude REAL NOT NULL CHECK (typeof(latitude) IN ('real', 'integer') AND latitude BETWEEN -90 AND 90),
     longitude REAL NOT NULL CHECK (typeof(longitude) IN ('real', 'integer') AND longitude BETWEEN -180 AND 180),
     photo_ref TEXT,
-    status TEXT NOT NULL CHECK (length(trim(status)) > 0),
+    status TEXT NOT NULL CHECK (status IN ('pending', 'in_review', 'resolved', 'rejected')),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
@@ -43,8 +43,8 @@ CREATE TABLE ADMIN_REVIEW_LOG (
     review_id INTEGER PRIMARY KEY,
     report_id INTEGER NOT NULL REFERENCES ISSUE_REPORT(report_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     admin_user_id TEXT NOT NULL REFERENCES "USER"(user_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
-    previous_status TEXT NOT NULL CHECK (length(trim(previous_status)) > 0),
-    new_status TEXT NOT NULL CHECK (length(trim(new_status)) > 0),
+    previous_status TEXT NOT NULL CHECK (previous_status IN ('pending', 'in_review', 'resolved', 'rejected')),
+    new_status TEXT NOT NULL CHECK (new_status IN ('pending', 'in_review', 'resolved', 'rejected')),
     reviewed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 

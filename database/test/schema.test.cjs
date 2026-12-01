@@ -14,10 +14,10 @@ function database(t) {
   db.exec(`INSERT INTO "USER" VALUES ('student-1', 'user'), ('admin-1', 'admin');
     INSERT INTO CATEGORY VALUES (1, 'Water Dispenser', 'water_dispenser');
     INSERT INTO FACILITY (facility_id, category_id, name, latitude, longitude, status)
-      VALUES (1, 1, 'Test dispenser', 3.12, 101.65, 'test-operational');`);
+      VALUES (1, 1, 'Test dispenser', 3.12, 101.65, 'operational');`);
   return db;
 }
-function report(db, user = 'student-1', facility = 1, lat = 3.12, lon = 101.65, status = 'test-pending') {
+function report(db, user = 'student-1', facility = 1, lat = 3.12, lon = 101.65, status = 'pending') {
   return db.prepare(`INSERT INTO ISSUE_REPORT
     (reporter_user_id, facility_id, description, latitude, longitude, status)
     VALUES (?, ?, 'Test issue', ?, ?, ?)`).run(user, facility, lat, lon, status).lastInsertRowid;
@@ -48,18 +48,18 @@ test('one report supports zero or multiple review records with valid references'
   assert.equal(db.prepare('SELECT count(*) n FROM ADMIN_REVIEW_LOG WHERE report_id=?').get(id).n, 0);
   const insert = db.prepare(`INSERT INTO ADMIN_REVIEW_LOG
     (report_id, admin_user_id, previous_status, new_status) VALUES (?, ?, ?, ?)`);
-  insert.run(id, 'admin-1', 'test-pending', 'test-reviewed');
-  insert.run(id, 'admin-1', 'test-reviewed', 'test-resolved');
+  insert.run(id, 'admin-1', 'pending', 'in_review');
+  insert.run(id, 'admin-1', 'in_review', 'resolved');
   assert.equal(db.prepare('SELECT count(*) n FROM ADMIN_REVIEW_LOG WHERE report_id=?').get(id).n, 2);
-  assert.throws(() => insert.run(999, 'admin-1', 'a', 'b'), /FOREIGN KEY/);
-  assert.throws(() => insert.run(id, 'missing', 'a', 'b'), /FOREIGN KEY/);
+  assert.throws(() => insert.run(999, 'admin-1', 'pending', 'in_review'), /FOREIGN KEY/);
+  assert.throws(() => insert.run(id, 'missing', 'pending', 'in_review'), /FOREIGN KEY/);
 });
 
 test('linked parents cannot be deleted or have identifiers changed', t => {
   const db = database(t);
   const id = report(db);
   db.prepare(`INSERT INTO ADMIN_REVIEW_LOG
-    (report_id, admin_user_id, previous_status, new_status) VALUES (?, 'admin-1', 'a', 'b')`).run(id);
+    (report_id, admin_user_id, previous_status, new_status) VALUES (?, 'admin-1', 'pending', 'in_review')`).run(id);
   for (const sql of [
     'DELETE FROM CATEGORY WHERE category_id=1',
     'DELETE FROM FACILITY WHERE facility_id=1',
@@ -70,14 +70,21 @@ test('linked parents cannot be deleted or have identifiers changed', t => {
   ]) assert.throws(() => db.exec(sql), /FOREIGN KEY/);
 });
 
-test('reject invalid coordinates, empty content, duplicate categories and invalid roles', t => {
+test('reject invalid coordinates, empty content, duplicate categories, invalid roles and invalid statuses', t => {
   const db = database(t);
   for (const [lat, lon] of [[91, 0], [0, -181], ['invalid', 0], [null, 0]]) {
     assert.throws(() => report(db, 'student-1', null, lat, lon));
   }
   assert.doesNotThrow(() => report(db, 'student-1', null, -90, 180));
   assert.throws(() => report(db, 'student-1', null, 0, 0, '   '), /CHECK/);
+  assert.throws(() => report(db, 'student-1', null, 0, 0, 'unknown'), /CHECK/);
+  assert.throws(() => db.exec(`INSERT INTO FACILITY (category_id, name, latitude, longitude, status)
+    VALUES (1, 'Bad status', 3.12, 101.65, 'broken')`), /CHECK/);
   const id = report(db);
+  assert.throws(() => db.prepare(`INSERT INTO ADMIN_REVIEW_LOG
+    (report_id, admin_user_id, previous_status, new_status) VALUES (?, 'admin-1', 'bad', 'resolved')`).run(id), /CHECK/);
+  assert.throws(() => db.prepare(`INSERT INTO ADMIN_REVIEW_LOG
+    (report_id, admin_user_id, previous_status, new_status) VALUES (?, 'admin-1', 'pending', 'bad')`).run(id), /CHECK/);
   assert.throws(() => db.prepare("UPDATE ISSUE_REPORT SET description='' WHERE report_id=?").run(id), /CHECK/);
   assert.throws(() => db.exec("INSERT INTO CATEGORY VALUES (2, 'Other', 'water_dispenser')"), /UNIQUE/);
   assert.throws(() => db.exec("INSERT INTO CATEGORY VALUES (2, 'Water Dispenser', 'other')"), /UNIQUE/);

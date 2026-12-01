@@ -8,7 +8,7 @@
     "latitude": 3.1281277,
     "longitude": 101.6505407,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
   },
   {
     "id": "t-a2",
@@ -19,7 +19,7 @@
     "latitude": 3.128504,
     "longitude": 101.650699,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
   },
   {
     "id": "t-a3",
@@ -30,7 +30,7 @@
     "latitude": 3.128498,
     "longitude": 101.650636,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
   },
   {
     "id": "t-b1",
@@ -41,7 +41,7 @@
     "latitude": 3.1285771,
     "longitude": 101.6501276,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
   },
   {
     "id": "t-b1-central",
@@ -52,7 +52,7 @@
     "latitude": 3.128403,
     "longitude": 101.650117,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
   },
   {
     "id": "t-b2",
@@ -63,7 +63,7 @@
     "latitude": 3.128609,
     "longitude": 101.650334,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
   },
   {
     "id": "t-b3",
@@ -74,7 +74,7 @@
     "latitude": 3.128581,
     "longitude": 101.650327,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
   },
   {
     "id": "w-a1",
@@ -85,6 +85,72 @@
     "latitude": 3.1281614,
     "longitude": 101.6504877,
     "opening_hours": null,
-    "status": null
+    "status": "operational"
+  },
+  {
+    "id": "mp-a-back",
+    "name": "Block A Back Motorcycle Parking",
+    "category": "motorcycle_parking",
+    "building": "Block A (Back)",
+    "floor": "Outdoor",
+    "latitude": 3.128698,
+    "longitude": 101.650472,
+    "opening_hours": "24 Hours",
+    "status": "operational"
+  },
+  {
+    "id": "w-a2",
+    "name": "Block A L2 Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block A",
+    "floor": "Level 2",
+    "latitude": 3.128438,
+    "longitude": 101.650658,
+    "opening_hours": null,
+    "status": "operational"
+  },
+  {
+    "id": "w-a3",
+    "name": "Block A L3 Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block A",
+    "floor": "Level 3",
+    "latitude": 3.128433,
+    "longitude": 101.650608,
+    "opening_hours": null,
+    "status": "operational"
+  },
+  {
+    "id": "w-b1",
+    "name": "Block B L1 Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block B",
+    "floor": "Level 1",
+    "latitude": 3.12835,
+    "longitude": 101.650219,
+    "opening_hours": null,
+    "status": "operational"
+  },
+  {
+    "id": "w-b2",
+    "name": "Block B L2 Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block B",
+    "floor": "Level 2",
+    "latitude": 3.128439,
+    "longitude": 101.650132,
+    "opening_hours": null,
+    "status": "operational"
+  },
+  {
+    "id": "w-b3",
+    "name": "Block B L3 Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block B",
+    "floor": "Level 3",
+    "latitude": 3.128581,
+    "longitude": 101.65028,
+    "opening_hours": null,
+    "status": "operational"
   }
 ]
