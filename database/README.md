@@ -74,12 +74,7 @@ UNIQUE indexes are already created by SQLite.
 
 ## Review decisions still open
 
-1. **Status vocabulary and transitions:** no approved facility/report status list
-   was found. Status fields therefore require nonempty TEXT with no default or
-   fixed enum. This is intentionally provisional, not a final workflow. Confirm
-   the values with the team, then add matching validation/constraints before
-   implementing production report/review endpoints. Test statuses are fixtures
-   only and must not be used as seed data.
+1. **Status vocabulary and transitions:** Facility status (`operational`, `maintenance`, `inactive`) and report/review statuses (`pending`, `in_review`, `resolved`, `rejected`) are now enforced by `CHECK` constraints in `schema.sql`. Transition order (e.g., `pending -> in_review -> resolved|rejected`) should still be validated in API transactions before inserting review logs.
 2. **Roles and deletion:** `user`/`admin` role labels and RESTRICT deletion are
    proposed implementation choices for team review, not confirmed business rules.
 3. **API enforcement:** a foreign key proves that a user exists, not that the
