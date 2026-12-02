@@ -133,7 +133,7 @@ cannot replace newer results. Frontend search/debounce wiring belongs to T18.
 For T21, use SQL `facility_id` as the detail identifier; it is distinct from the
 T12 source string ID. No `/api/facilities/:id` route is added in this task.
 The explicit public field selection and database module are available for reuse.
-T15's categories endpoint is also a separate task.
+T15's categories endpoint is documented below.
 
 ### Verification checklist
 
@@ -143,3 +143,62 @@ T15's categories endpoint is also a separate task.
 - Empty/no-match searches, quotes and wildcard characters behave as documented.
 - Invalid/repeated filters return 400; database failures do not leak SQL details.
 - Stop with Ctrl+C; no local `.env`, database binaries or node_modules are committed.
+
+
+## T15 — GET /api/categories
+
+Public read endpoint with no query parameters. Returns a JSON array ordered by
+`category_id` ascending. Example with the current T13 seed:
+
+```json
+[
+  {"category_id":1,"name":"Motorcycle Parking","icon_key":"motorcycle_parking","facility_count":1},
+  {"category_id":2,"name":"Water Dispenser","icon_key":"water_dispenser","facility_count":6},
+  {"category_id":3,"name":"Toilet","icon_key":"toilet","facility_count":7}
+]
+```
+
+Names and icon keys come from CATEGORY. IDs and counts are JSON numbers.
+Counts include **all facility statuses**, matching T14 without a status filter.
+They are global category totals, not counts of the current keyword/status search.
+Categories with no facilities remain present with `facility_count: 0`; no
+categories returns `[]`. Counts are queried on each request, not hard-coded.
+The API returns the T07 icon key, not SVG/HTML, a URL or a new icon definition.
+
+Unsupported query parameters return JSON 400. A missing injected database
+returns 503; unexpected database errors return a generic 500. Error bodies use
+`{"error":"..."}` as with T14. Normal startup requires a seeded database.
+
+### T19 integration checklist
+
+- Fetch `/api/categories`, check `response.ok`, then read the response array.
+- Render labels as text from `name`; render icons using the existing frontend
+  icon-key mapping and its fallback for unknown keys.
+- Use numeric `category_id` for chip selection and request
+  `/api/facilities?category=<id>` through `URLSearchParams`.
+- Keep zero-count categories visible; handle an empty list and failed requests.
+- An "All" chip can sum `facility_count`; its unfiltered seed total is 14.
+- If keyword/status filters are active, label these counts as category totals
+  or calculate visible counts separately. Do not imply they reflect that search.
+
+### Implementation and verification
+
+T15 adds `src/categories.js`, mounts the route in `src/app.js`, and adds
+`test/categories.test.js`. It reuses T14's read-only SQLite connection and
+introduces no dependency, migration or frontend change.
+
+After T13 and T14 are integrated, run from the repository root:
+
+```sh
+node database/seed.cjs
+cd backend
+npm ci
+npm test
+npm start
+```
+
+Open `http://localhost:3000/api/categories`. With an unchanged seed, counts
+are 1 / 6 / 7 and sum to the 14 rows from `/api/facilities`. Tests cover empty
+categories/database, updated counts/labels, all statuses and JSON error cases.
+This branch builds on T14; merge order is T13 (#12), T14 (#13), then T15 into
+`dev`. Until T14 merges, a comparison against `dev` also includes T14 changes.

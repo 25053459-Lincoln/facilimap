@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import { listCategories } from './categories.js';
 import { listFacilities, parseFacilityFilters } from './facilities.js';
 
 export function createApp(config, { database } = {}) {
@@ -24,6 +25,14 @@ export function createApp(config, { database } = {}) {
     catch (error) { return res.status(400).json({ error: error.message }); }
     if (!database) return res.status(503).json({ error: 'Database unavailable' });
     return res.json(listFacilities(database, filters));
+  });
+
+  app.get('/api/categories', (req, res) => {
+    if (Object.keys(req.query).length) {
+      return res.status(400).json({ error: 'This endpoint does not accept query parameters.' });
+    }
+    if (!database) return res.status(503).json({ error: 'Database unavailable' });
+    return res.json(listCategories(database));
   });
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
