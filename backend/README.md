@@ -1,7 +1,7 @@
 # T04 — Backend initialization
 
 Selected stack: **Node.js + Express**, with **SQLite** planned for T05/T06.
-Use Node.js 22 or newer. The repository's existing top-level folders are unchanged.
+Use Node.js 22.13+ or Node.js 24 (built-in SQLite is required). The repository's existing top-level folders are unchanged.
 
 ## Run locally
 
@@ -17,7 +17,18 @@ Copy `.env.example` to `.env`:
 - Windows Command Prompt: `copy .env.example .env`
 - macOS/Linux: `cp .env.example .env`
 
-Then start the API:
+Before starting, initialize the database using T13 from the repository root:
+
+```sh
+node database/seed.cjs
+```
+
+T13 is PR #12. Merge it before integrating this task. If it is still pending,
+its seed script can be run from its checkout against this checkout's absolute
+`database/facilimap.db` path. Do not copy T13 files into this PR.
+A custom `DB_PATH` must point at the same seeded file.
+
+Then start the API from `backend/`:
 
 ```sh
 npm run dev
@@ -38,7 +49,7 @@ Tests use an automatically allocated local port and do not create a database.
 | Name | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | API listening port, 1–65535 |
-| `DB_PATH` | `../database/facilimap.db` | Reserved SQLite location, resolved relative to `backend/` |
+| `DB_PATH` | `../database/facilimap.db` | Existing seeded SQLite file, resolved relative to `backend/` |
 | `ADMIN_SECRET` | Empty | Reserved for later authentication; not used by the public health route |
 | `CORS_ORIGIN` | `http://localhost:5173` | Exact allowed browser origin |
 
@@ -58,12 +69,77 @@ T04 provides the Express entry point, configuration loading/validation, CORS,
 JSON parsing, health endpoint, JSON error responses and shutdown handling.
 The health endpoint reports API liveness only, not database readiness.
 
-SQLite connections, drivers, the five-table schema, indexes, seed data,
-authentication and business endpoints are intentionally left for their assigned
-tasks. No tables, uploaded files or administrator credentials are created here.
+T14 opens the existing SQLite database read-only using Node built-in SQLite.
+The five-table schema, indexes and T13 seed are in `database/`. Authentication
+and write endpoints remain separate tasks. API startup does not create or seed
+a database; it fails with setup guidance if the file/schema cannot be opened.
 Generate a private local `ADMIN_SECRET` before later authentication work, e.g.
 `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 Do not put that value in source control or send it in a review message.
 
 Submit this task on a feature branch with a PR targeting `dev`; the team reviews
 and merges it according to the root README.
+
+
+## T14 — GET /api/facilities
+
+Public read endpoint. Returns a JSON **array**, including `[]` for no matches.
+Results are ordered by `facility_id` ascending. Filters combine with AND.
+
+| Parameter | Accepted value | Behavior |
+| --- | --- | --- |
+| `category` | T07 icon key or positive integer category ID | Exact category match |
+| `q` | Up to 200 characters after trimming | Literal substring of name, building, floor and category name |
+| `status` | `operational`, `maintenance`, `inactive` | Exact lowercase status |
+
+Omitted/blank filters are ignored; `category=all` and `status=all` are also ignored
+for frontend chips. Without a status filter, all statuses (including inactive)
+are returned. The client can choose a status explicitly. Unknown category IDs
+return `[]`; unknown category keys, invalid statuses/IDs, repeated parameters,
+unknown parameter names, NUL or oversized keywords return JSON 400.
+SQLite's built-in `lower` is ASCII case-insensitive; non-ASCII text matches
+literally without full Unicode case folding. `%`, `_`, quotes and backslashes
+are ordinary search characters, not wildcards or SQL. SQL values are bound.
+
+Examples:
+
+```text
+http://localhost:3000/api/facilities
+http://localhost:3000/api/facilities?category=water_dispenser
+http://localhost:3000/api/facilities?category=2&q=Block%20A&status=operational
+```
+
+Each item has `facility_id`, `category_id`, `category_name`, `icon_key`, `name`,
+`building`, `floor`, `latitude`, `longitude`, `opening_hours`, `status`, and
+`last_verified_at`. IDs and coordinates are JSON numbers. Nullable values remain
+null; neither verification times nor opening hours are invented. T11 provenance
+still applies to provisional coordinates. No user or report records are exposed.
+
+Errors have `{ "error": "..." }`. Validation errors use 400; an app configured
+without a database returns 503; unexpected query errors return a generic 500.
+The normal server opens the database once at startup, fails fast for setup
+errors and closes the connection on shutdown/listen errors. It does not expose
+SQL details or filesystem paths in HTTP responses. `/api/health` stays a liveness
+check. This read-only connection will need an explicit extension for later write
+tasks; T14 introduces no authentication or write access.
+
+### Frontend / downstream handoff
+
+For T18, construct filters with `URLSearchParams`, check `response.ok`, then pass
+`await response.json()` directly to `window.FaciliMapApp.setFacilities(rows)`.
+Use `AbortController` or a request sequence number so stale search responses
+cannot replace newer results. Frontend search/debounce wiring belongs to T18.
+
+For T21, use SQL `facility_id` as the detail identifier; it is distinct from the
+T12 source string ID. No `/api/facilities/:id` route is added in this task.
+The explicit public field selection and database module are available for reuse.
+T15's categories endpoint is also a separate task.
+
+### Verification checklist
+
+- Seed using T13; run `npm ci` and `npm test` in `backend/`.
+- Start with `npm start`; unfiltered seed data returns 14 rows.
+- Category keys and equivalent IDs agree; combined filters narrow results.
+- Empty/no-match searches, quotes and wildcard characters behave as documented.
+- Invalid/repeated filters return 400; database failures do not leak SQL details.
+- Stop with Ctrl+C; no local `.env`, database binaries or node_modules are committed.

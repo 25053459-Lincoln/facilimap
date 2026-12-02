@@ -5,7 +5,7 @@
   "description": "FaciliMap Express API bootstrap (T04)",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "start": "node src/server.js",
