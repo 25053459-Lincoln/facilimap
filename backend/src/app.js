@@ -1,9 +1,11 @@
 import express from 'express';
 import cors from 'cors';
+import { listFacilities, parseFacilityFilters } from './facilities.js';
 
-export function createApp(config) {
+export function createApp(config, { database } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('query parser', 'simple');
   app.use(cors({
     origin(origin, callback) {
       callback(null, origin === config.corsOrigin);
@@ -11,9 +13,17 @@ export function createApp(config) {
   }));
   app.use(express.json({ limit: '100kb' }));
 
-  // Liveness only: database and authentication are separate future tasks.
+  // Liveness only: this route does not check database readiness.
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
+  });
+
+  app.get('/api/facilities', (req, res) => {
+    let filters;
+    try { filters = parseFacilityFilters(req.query); }
+    catch (error) { return res.status(400).json({ error: error.message }); }
+    if (!database) return res.status(503).json({ error: 'Database unavailable' });
+    return res.json(listFacilities(database, filters));
   });
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
