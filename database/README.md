@@ -28,8 +28,8 @@ fails, stop and inspect the error. Do not run this bootstrap against an existing
 application database: it deliberately fails when tables already exist instead
 of silently treating an outdated schema as current. `indexes.sql` is repeatable.
 Schema changes to an existing populated database require a separate migration.
-No database binary, real accounts, credentials, photos or seed facilities are
-included. T13 can populate the confirmed T07 categories and surveyed facilities.
+No database binary, real accounts, credentials or photos are committed.
+T13 loads the approved T12 facility JSON using the command below.
 
 ## Physical model
 
@@ -98,3 +98,73 @@ an experimental SQLite flag; upgrade to the version above for this command.
 Tests cover the five tables, six indexes, required reporter, all foreign-key
 relationships, optional facility link, multiple reviews, restricted parent
 changes, invalid coordinates/content, uniqueness, roles, and integrity checks.
+
+
+## T13 — Seed the development database
+
+Requires Node.js 22.13+ or Node.js 24, using built-in SQLite. No additional npm
+packages are needed. From the repository root:
+
+```sh
+node database/seed.cjs
+node --test database/test/*.test.cjs
+```
+
+The first command creates `database/facilimap.db` with the current schema and
+indexes if empty, then populates three T07 categories, all 14 T12 facilities,
+one `seed-test-user` (`user`) and one `seed-test-admin` (`admin`). These are local
+test identities only: no password, session, authentication bypass or usable login
+is created. Do not treat knowing these IDs as authorization.
+
+For an alternate database, supply the file explicitly:
+
+```sh
+node database/seed.cjs ./database/local-test.db
+```
+
+The default path is relative to the script, not the current working directory;
+an explicit relative argument is relative to the working directory. The script
+does not load `backend/.env`: if you configured a custom `DB_PATH` there, pass
+the matching resolved file here. The default matches T04's default DB path.
+
+### Repeat runs and failure handling
+
+- Category IDs are resolved by `icon_key`, so existing category numbering works.
+- T12 string IDs map explicitly to INTEGER facility IDs 1001–1014 in
+  `seed.cjs`. Mapping order never depends on JSON order. Keep this mapping stable;
+  add mappings deliberately for new seed IDs. API consumers use SQL `facility_id`.
+- Existing matching facility IDs/names/categories are skipped: status, location,
+  hours and verification edits remain untouched. Existing name/category changes
+  or an unrelated row using a reserved ID cause an error, not an overwrite.
+- Existing seed user IDs must have the expected roles; the script never promotes
+  a pre-existing regular user to admin. Unrelated users/facilities remain intact.
+- All seed inserts run in one transaction with foreign keys enabled. A conflict
+  rolls back that run's inserts and exits nonzero. No DELETE, REPLACE or UPDATE
+  statements are used. Empty-database schema bootstrap is a separate step; a
+  failed seed may leave empty tables, which can be retried after fixing input.
+- Existing nonempty databases are not migrated automatically. An old schema must
+  be migrated separately before seeding. Do not delete a populated database to
+  resolve errors. New databases get the six T06 indexes; existing ones should
+  already have T06's `indexes.sql` applied.
+- Refreshing already imported survey coordinates is a separate reviewed update,
+  not a side effect of rerunning seed. Deleted seed rows are reinserted on rerun;
+  use `inactive` for retained records you no longer want displayed.
+
+### Data provenance and T14 / T15 handoff
+
+Source: `seed_facilities.json` and `../docs/t11-fcsit-gps-survey.md`, as merged
+in PRs #10/#11. The 14 records comprise 7 toilets, 6 water dispensers and 1
+motorcycle parking location. Six navigation landmarks are not facility seeds.
+Some coordinates are provisional floor-plan estimates. `operational` is the
+team's baseline seed value, not evidence of an inspection. `last_verified_at`
+is NULL on every new facility; unknown opening hours remain NULL.
+
+T14 can JOIN `FACILITY.category_id = CATEGORY.category_id` to expose category
+name/icon_key along with facility fields. T15 can read `CATEGORY` directly.
+Use the merged lowercase facility statuses (`operational`, `maintenance`,
+`inactive`) and preserve nullable values. No issue reports or review logs are
+seeded. T14/T15 HTTP endpoints are separate tasks and are not implemented here.
+
+Quick check after running: 3 categories, 14 facilities and 2 test identities in
+a fresh database; second run inserts zero records; `PRAGMA foreign_key_check`
+returns no rows and `PRAGMA integrity_check` returns `ok`.
