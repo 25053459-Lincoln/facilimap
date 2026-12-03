@@ -1,6 +1,7 @@
 import { FACILIMAP_CONFIG } from './config.js';
 import { createCampusMap } from './map.js';
-import { fetchFacilities, sanitizeSearchQuery } from './api.js';
+import { fetchCategories, fetchFacilities, sanitizeSearchQuery } from './api.js';
+import { computeFallbackCategories, renderCategoryChips } from './filters.js';
 import {
   renderFacilityPins,
   getCategoryPinMeta,
@@ -19,6 +20,8 @@ const state = {
   activeCategory: 'all',
   searchQuery: '',
   sheetExpanded: false,
+  categories: computeFallbackCategories(FACILIMAP_CONFIG.categories, SAMPLE_FCSIT_FACILITIES),
+  categoriesSource: 'preview', // 'api' | 'preview'
   facilities: [...SAMPLE_FCSIT_FACILITIES],
   dataSource: 'preview', // 'api' | 'preview'
   isLoading: false,
@@ -36,7 +39,7 @@ function getElements() {
   return {
     viewSections: document.querySelectorAll('.view-section'),
     viewTargetButtons: document.querySelectorAll('[data-view-target]'),
-    categoryButtons: document.querySelectorAll('#category-chips .chip-btn'),
+    categoryChipsContainer: document.getElementById('category-chips'),
     searchWrap: document.querySelector('.search-wrap'),
     searchInput: document.getElementById('search-input'),
     searchClearBtn: document.getElementById('search-clear-btn'),
@@ -93,6 +96,19 @@ function updateConnectionPill(els) {
     els.statusPill.classList.add('is-fallback');
     els.statusPillText.textContent = 'Preview · OSM';
   }
+}
+
+function getActiveCategoryLabel() {
+  if (state.activeCategory === 'all') return '';
+  const match = state.categories.find((cat) => cat.icon_key === state.activeCategory);
+  return match?.name || getCategoryPinMeta(state.activeCategory).label;
+}
+
+function renderChips(els) {
+  renderCategoryChips(els.categoryChipsContainer, state.categories, {
+    activeCategory: state.activeCategory,
+    onSelect: (nextCategory) => setActiveCategory(nextCategory, els),
+  });
 }
 
 function filterPreviewFacilities(facilities, { q, category }) {
@@ -200,6 +216,7 @@ function renderFacilityCards(visible, els) {
 function renderFacilities(els) {
   const visible = getVisibleFacilities();
   const cleanQuery = sanitizeSearchQuery(state.searchQuery);
+  const activeCatLabel = getActiveCategoryLabel();
   const hasFilter = state.activeCategory !== 'all' || cleanQuery.length > 0;
 
   if (els.searchClearBtn) {
@@ -213,21 +230,27 @@ function renderFacilities(els) {
   }
 
   if (els.resultsSummary) {
+    const noun = visible.length === 1 ? 'facility' : 'facilities';
     if (state.isLoading) {
       els.resultsSummary.textContent = cleanQuery
         ? `Searching for "${cleanQuery}"...`
         : 'Loading FCSIT facilities...';
+    } else if (activeCatLabel && cleanQuery) {
+      els.resultsSummary.textContent = `Showing ${visible.length} ${activeCatLabel} ${noun} for "${cleanQuery}"`;
+    } else if (activeCatLabel) {
+      els.resultsSummary.textContent = `Showing ${visible.length} ${activeCatLabel} ${noun}`;
     } else if (cleanQuery) {
-      const noun = visible.length === 1 ? 'facility' : 'facilities';
       els.resultsSummary.textContent = `Showing ${visible.length} ${noun} for "${cleanQuery}"`;
     } else {
       const sourceLabel = state.dataSource === 'api' ? 'FCSIT' : 'FCSIT preview';
-      els.resultsSummary.textContent = `Showing ${visible.length} ${sourceLabel} facilities`;
+      els.resultsSummary.textContent = `Showing ${visible.length} ${sourceLabel} ${noun}`;
     }
   }
 
   if (els.sheetPeekTitle) {
-    els.sheetPeekTitle.textContent = `${visible.length} Facilities near FCSIT`;
+    els.sheetPeekTitle.textContent = activeCatLabel
+      ? `${visible.length} ${activeCatLabel}`
+      : `${visible.length} Facilities near FCSIT`;
   }
 
   if (els.emptyTitle && els.emptyDesc) {
@@ -235,7 +258,7 @@ function renderFacilities(els) {
       els.emptyTitle.textContent = `No facilities match "${cleanQuery}"`;
       els.emptyDesc.textContent = 'Try another facility name, building, floor, or reset active filters.';
     } else if (hasFilter && visible.length === 0) {
-      els.emptyTitle.textContent = 'No facilities match active filters';
+      els.emptyTitle.textContent = `No ${activeCatLabel || 'matching'} facilities found`;
       els.emptyDesc.textContent = 'Clear search keywords or switch category filter.';
     } else {
       els.emptyTitle.textContent = 'No facilities loaded yet';
@@ -252,6 +275,18 @@ function renderFacilities(els) {
       onSelect: (id, meta) => selectFacility(id, els, meta),
       onOpenDetails: (facility) => openFacilityModal(facility, els),
     });
+  }
+}
+
+async function loadCategoriesFromApi(els) {
+  try {
+    const categories = await fetchCategories({ baseUrl: FACILIMAP_CONFIG.apiBaseUrl });
+    state.categories = categories;
+    state.categoriesSource = 'api';
+    renderChips(els);
+    renderFacilities(els);
+  } catch {
+    // Retain computed fallback categories when backend API is unavailable.
   }
 }
 
@@ -289,7 +324,6 @@ async function loadFacilitiesFromApi(els) {
     if (error?.name === 'AbortError' || requestSeq !== latestRequestSeq) {
       return;
     }
-    // Keep UI responsive with local preview data if backend API is unavailable.
     if (state.dataSource !== 'preview') {
       state.facilities = [...SAMPLE_FCSIT_FACILITIES];
       state.dataSource = 'preview';
@@ -319,6 +353,13 @@ function scheduleFacilitySearch(els, { immediate = false } = {}) {
   }, SEARCH_DEBOUNCE_MS);
 }
 
+function setActiveCategory(categoryKey, els) {
+  state.activeCategory = categoryKey || 'all';
+  state.selectedFacilityId = null;
+  renderChips(els);
+  scheduleFacilitySearch(els, { immediate: true });
+}
+
 function selectFacility(facilityId, els, { fromMarker = false } = {}) {
   state.selectedFacilityId = facilityId;
   renderFacilities(els);
@@ -337,11 +378,7 @@ function resetAllFilters(els) {
   state.searchQuery = '';
   state.selectedFacilityId = null;
   if (els.searchInput) els.searchInput.value = '';
-  els.categoryButtons.forEach((chip) => {
-    const isAll = chip.dataset.category === 'all';
-    chip.classList.toggle('is-active', isAll);
-    chip.setAttribute('aria-pressed', String(isAll));
-  });
+  renderChips(els);
   scheduleFacilitySearch(els, { immediate: true });
 }
 
@@ -392,19 +429,6 @@ function bindEvents(els) {
     btn.addEventListener('click', () => {
       const target = btn.dataset.viewTarget;
       if (target) switchView(target, els);
-    });
-  });
-
-  els.categoryButtons.forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const selected = chip.dataset.category || 'all';
-      state.activeCategory = selected;
-      els.categoryButtons.forEach((item) => {
-        const active = item === chip;
-        item.classList.toggle('is-active', active);
-        item.setAttribute('aria-pressed', String(active));
-      });
-      scheduleFacilitySearch(els, { immediate: true });
     });
   });
 
@@ -495,7 +519,9 @@ function bootstrap() {
   const els = getElements();
   initCampusMap(els);
   bindEvents(els);
+  renderChips(els);
   renderFacilities(els);
+  loadCategoriesFromApi(els);
   loadFacilitiesFromApi(els);
 
   window.FaciliMapApp = {
@@ -508,15 +534,20 @@ function bootstrap() {
     },
     setFacilities: (list) => {
       state.facilities = Array.isArray(list) ? list : [];
+      state.categories = computeFallbackCategories(FACILIMAP_CONFIG.categories, state.facilities);
       state.dataSource = 'preview';
+      state.categoriesSource = 'preview';
       state.selectedFacilityId = null;
+      renderChips(els);
       renderFacilities(els);
     },
+    setCategory: (categoryKey) => setActiveCategory(categoryKey, els),
     setSearchQuery: (q) => {
       state.searchQuery = String(q ?? '');
       if (els.searchInput) els.searchInput.value = state.searchQuery;
       scheduleFacilitySearch(els, { immediate: true });
     },
+    refreshCategories: () => loadCategoriesFromApi(els),
     refreshFacilities: () => loadFacilitiesFromApi(els),
     selectFacility: (id) => selectFacility(id, els),
     centerOnFcsit: () => state.mapController?.centerOnFcsit(),
