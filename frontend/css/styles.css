@@ -142,6 +142,17 @@ a:focus-visible {
   color: var(--ink-muted);
 }
 
+.search-wrap.is-loading .search-input {
+  border-color: var(--accent-water);
+}
+
+.search-highlight {
+  background: #fef08a;
+  color: var(--ink-primary);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
 .search-clear-btn {
   position: absolute;
   right: 8px;
@@ -200,6 +211,11 @@ a:focus-visible {
   font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.status-pill.is-fallback {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .status-dot {
