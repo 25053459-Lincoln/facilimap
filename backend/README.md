@@ -202,3 +202,60 @@ are 1 / 6 / 7 and sum to the 14 rows from `/api/facilities`. Tests cover empty
 categories/database, updated counts/labels, all statuses and JSON error cases.
 This branch builds on T14; merge order is T13 (#12), T14 (#13), then T15 into
 `dev`. Until T14 merges, a comparison against `dev` also includes T14 changes.
+
+## T21 — GET /api/facilities/:id
+
+Public detail endpoint for T26. Use the numeric `facility_id` returned by T14
+(e.g. `/api/facilities/1012`), not the T12 source string ID or a category ID.
+Returns one JSON **object**, with all T14 fields plus numeric `report_count`.
+The existing nullable fields, including `last_verified_at`, remain null when
+unknown. T26 should display "Not yet verified" for a null verification time.
+All facility statuses can be retrieved, consistent with the T14 default list.
+
+`report_count` is the total number of ISSUE_REPORT rows linked to this facility
+across pending, in_review, resolved and rejected statuses. It is not an open-issue
+count. Unlinked reports and reports for other facilities are excluded. Multiple
+admin review events do not increase the count. Counts are queried per request;
+no reports gives 0. No report text, photo references or user identities are exposed.
+Fresh T13 seed data contains no reports, so all seeded details return 0.
+
+IDs must be positive safe integers written as decimal digits without leading
+zeros. Invalid IDs return 400, a valid ID with no facility returns 404. Query
+parameters are not supported (400). Missing database injection returns 503;
+unexpected database errors return a generic 500. Errors use `{"error":"..."}`.
+
+Implementation: `src/facilities.js` shares the explicit public field list with
+T14 and binds the ID in SQL. `src/app.js` validates the path and mounts the route.
+`test/facility-detail.test.js` covers nullable/verified details, status visibility,
+report counts, unrelated reports, multiple review events, invalid/missing IDs,
+private field exclusion and database failures. No schema, dependency or framework
+change is needed. Existing report-facility indexes support the count query.
+
+### Run locally (Windows CMD)
+
+From the project root, using Node.js 24 or 22.13+:
+
+```bat
+node database/seed.cjs
+cd backend
+npm ci
+if not exist .env copy .env.example .env
+npm test
+npm start
+```
+
+With the unchanged T13 seed, open `/api/facilities/1012`: expect Block B L1 Water
+Dispenser, `last_verified_at: null` and `report_count: 0`. `/api/facilities/999999`
+returns 404; `/api/facilities/abc` returns 400. T14 list and T15 category responses
+retain their existing contracts. Tests use isolated databases, not local data.
+
+### T26 handoff checklist
+
+- Read `facility_id` from the selected T14 row and fetch `/api/facilities/<id>`.
+- Handle loading, 404 and other non-OK responses before rendering the object.
+- Cancel/ignore stale requests when selection changes or the modal closes.
+- Render name/building/floor/opening hours as text; handle nullable values.
+- Display `last_verified_at` only when present and show `report_count` as total
+  reports, not unresolved issues. Use `icon_key` with the existing icon mapping.
+- This endpoint requires no login; submitting reports remains a separate,
+  authenticated task. Keep report content and identities out of this public modal.

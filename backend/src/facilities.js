@@ -1,3 +1,7 @@
+const publicFacilityFields = `f.facility_id, f.category_id, c.name AS category_name,
+    c.icon_key, f.name, f.building, f.floor, f.latitude, f.longitude,
+    f.opening_hours, f.status, f.last_verified_at`;
+
 const categoryKeys = ['motorcycle_parking', 'water_dispenser', 'toilet'];
 const statuses = ['operational', 'maintenance', 'inactive'];
 
@@ -35,10 +39,15 @@ export function listFacilities(db, { category, q, status }) {
     where.push("instr(lower(f.name || ' ' || coalesce(f.building, '') || ' ' || coalesce(f.floor, '') || ' ' || c.name), lower(?)) > 0");
     values.push(q);
   }
-  return db.prepare(`SELECT f.facility_id, f.category_id, c.name AS category_name,
-    c.icon_key, f.name, f.building, f.floor, f.latitude, f.longitude,
-    f.opening_hours, f.status, f.last_verified_at
+  return db.prepare(`SELECT ${publicFacilityFields}
     FROM FACILITY f JOIN CATEGORY c ON c.category_id = f.category_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY f.facility_id ASC`).all(...values);
+}
+
+export function getFacilityById(db, id) {
+  return db.prepare(`SELECT ${publicFacilityFields},
+    (SELECT COUNT(*) FROM ISSUE_REPORT r WHERE r.facility_id = f.facility_id) AS report_count
+    FROM FACILITY f JOIN CATEGORY c ON c.category_id = f.category_id
+    WHERE f.facility_id = ?`).get(id);
 }
