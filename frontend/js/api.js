@@ -71,3 +71,39 @@ export async function fetchFacilities({
 
   return payload;
 }
+
+export function buildCategoriesUrl(baseUrl) {
+  const normalizedBase = String(baseUrl ?? '').replace(/\/+$/, '');
+  return `${normalizedBase}/categories`;
+}
+
+export async function fetchCategories({ baseUrl, signal } = {}) {
+  const url = buildCategoriesUrl(baseUrl);
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const message = payload && typeof payload.error === 'string'
+      ? payload.error
+      : `Failed to fetch categories (${response.status})`;
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  if (!Array.isArray(payload)) {
+    throw new Error('Unexpected response format from /api/categories');
+  }
+
+  return payload;
+}

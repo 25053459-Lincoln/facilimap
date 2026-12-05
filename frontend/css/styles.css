@@ -290,7 +290,7 @@ a:focus-visible {
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
@@ -299,6 +299,27 @@ a:focus-visible {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.chip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chip-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 
 .chip-btn.chip-motorcycle {
@@ -319,6 +340,11 @@ a:focus-visible {
 .chip-btn.is-active {
   background: var(--ink-primary);
   border-color: var(--ink-primary);
+  color: #ffffff;
+}
+
+.chip-btn.is-active .chip-count {
+  background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
 
