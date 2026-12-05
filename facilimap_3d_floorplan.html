@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FaciliMap — FCSIT Satellite-Aligned 3D Floorplan (Three.js)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f6f9;
+      --surface: rgba(255, 255, 255, 0.96);
+      --surface-ctx: rgba(239, 246, 255, 0.95);
+      --surface-hover: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #cbd5e1;
+      --border-subtle: #e2e8f0;
+      --border-ctx: #bfdbfe;
+      --accent: #2563eb;
+      --accent-text: #ffffff;
+      --accent-soft: #eff6ff;
+      --rail-active-text: #1d4ed8;
+      --cta: #15803d;
+      --cta-hover: #166534;
+      --cta-text: #ffffff;
+      --danger: #b91c1c;
+      --danger-text: #ffffff;
+      --pano: #6d28d9;
+      --pano-hover: #5b21b6;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow-sm: 0 3px 10px rgba(15, 23, 42, 0.10);
+      --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: rgba(30, 41, 59, 0.96);
+        --surface-ctx: rgba(30, 58, 95, 0.95);
+        --surface-hover: #334155;
+        --text: #f8fafc;
+        --text-muted: #cbd5e1;
+        --border: #475569;
+        --border-subtle: #334155;
+        --border-ctx: #3b82f6;
+        --accent: #2563eb;
+        --accent-text: #ffffff;
+        --accent-soft: #1e3a8a;
+        --rail-active-text: #dbeafe;
+        --cta: #15803d;
+        --cta-hover: #166534;
+        --cta-text: #ffffff;
+        --danger: #b91c1c;
+        --danger-text: #ffffff;
+        --pano: #7c3aed;
+        --pano-hover: #6d28d9;
+        --code-bg: #020617;
+        --code-text: #e2e8f0;
+        --shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    ::selection { background: var(--accent-soft); color: var(--text); }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    #viewportWrap {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      touch-action: none;
+    }
+    #viewportWrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #labelsOverlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .room-pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      will-change: transform;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-sm);
+      text-align: center;
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+    .room-pill.ctx {
+      background: var(--surface-ctx);
+      border-color: var(--border-ctx);
+    }
+    .room-pill.sky {
+      background: var(--surface);
+      border: 1.5px solid var(--accent);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+    }
+    .room-pill .rn { display: block; font-size: 11.5px; font-weight: 600; color: var(--text); }
+    .room-pill.sky .rn { font-size: 12.5px; }
+    .room-pill .rc { display: block; font-size: 10px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.03em; }
+    .hover-tooltip {
+      position: fixed;
+      left: 0;
+      top: 0;
+      display: none;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .hover-tooltip.visible { display: block; }
+
+    .left-panel {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      width: 326px;
+      max-height: calc(100vh - 28px);
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      box-shadow: var(--shadow-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 10;
+      touch-action: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-title {
+      margin: 0;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .panel-badge {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .panel-toggle-btn {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      min-height: 36px;
+      padding: 6px 10px;
+      font-weight: 600;
+    }
+    .panel-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .action-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .action-row .primary { flex: 1; }
+
+    button, select, input {
+      font: inherit;
+      font-size: 12.5px;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      caret-color: var(--accent);
+    }
+    .fl-btn { min-width: 36px; padding: 6px 8px; }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { background: var(--surface-hover); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary {
+      background: var(--cta);
+      color: var(--cta-text);
+      border-color: var(--cta);
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) { background: var(--cta-hover); border-color: var(--cta-hover); }
+    button.danger {
+      background: var(--danger);
+      color: var(--danger-text);
+      border-color: var(--danger);
+      font-weight: 600;
+    }
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .right-rail {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 10;
+      touch-action: auto;
+    }
+    .rail-btn {
+      width: 60px;
+      min-height: 36px;
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .rail-btn.active { background: var(--accent-soft); color: var(--rail-active-text); }
+
+    .pano-card {
+      display: none;
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      width: 276px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow-md);
+      padding: 12px;
+      z-index: 12;
+      touch-action: auto;
+    }
+    .pano-card.visible { display: block; }
+    .pano-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .pano-title { font-size: 13px; color: var(--text); }
+    .pano-close-btn {
+      min-width: 36px;
+      min-height: 36px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pano-meta { margin-bottom: 8px; }
+    .pano-link {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--pano);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .pano-link:hover { background: var(--pano-hover); }
+
+    .webgl-error {
+      display: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 380px;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--danger);
+      box-shadow: var(--shadow-md);
+      text-align: center;
+      z-index: 20;
+    }
+    .webgl-error.visible { display: block; }
+
+    pre {
+      margin: 0;
+      padding: 8px;
+      border-radius: 8px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-size: 11.5px;
+      max-height: 165px;
+      overflow: auto;
+      font-variant-numeric: tabular-nums;
+    }
+    .hint { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+
+    @media (pointer: coarse) {
+      button, select, input, .fl-btn, .rail-btn, .pano-close-btn, .panel-toggle-btn {
+        min-height: 44px;
+      }
+      .fl-btn, .pano-close-btn { min-width: 44px; }
+    }
+
+    @media (max-width: 768px) {
+      .left-panel {
+        top: auto;
+        bottom: 10px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 58vh;
+        max-height: 58dvh;
+        padding: 10px 12px;
+      }
+      .left-panel.collapsed .panel-body { display: none; }
+      .panel-toggle-btn { display: inline-flex; }
+      .panel-badge { display: none; }
+      .right-rail { top: 10px; right: 10px; }
+      .pano-card {
+        bottom: 78px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="viewportWrap">
+    <div id="labelsOverlay" aria-hidden="true"></div>
+
+    <aside id="leftPanel" class="left-panel" aria-label="Floorplan and facility plotting controls">
+      <div class="panel-header">
+        <h1 class="panel-title">FaciliMap · FCSIT 3D</h1>
+        <span class="panel-badge">Affine GPS</span>
+        <button id="panelToggleBtn" class="panel-toggle-btn" type="button" aria-expanded="true" aria-controls="panelBody">
+          Hide
+        </button>
+      </div>
+
+      <div id="panelBody" class="panel-body">
+        <div class="seg" role="group" aria-label="Building and floor filter">
+          <button class="fl-btn active" data-floor="ALL" type="button" aria-pressed="true">All</button>
+          <button class="fl-btn" data-floor="B1" type="button" aria-pressed="false">B1</button>
+          <button class="fl-btn" data-floor="B2" type="button" aria-pressed="false">B2</button>
+          <button class="fl-btn" data-floor="B3" type="button" aria-pressed="false">B3</button>
+          <button class="fl-btn" data-floor="A1" type="button" aria-pressed="false">A1</button>
+          <button class="fl-btn" data-floor="A2" type="button" aria-pressed="false">A2</button>
+          <button class="fl-btn" data-floor="A3" type="button" aria-pressed="false">A3</button>
+        </div>
+
+        <div class="slider-row hint">
+          <label for="spreadSlider">Floor Separation</label>
+          <input id="spreadSlider" type="range" min="0" max="100" value="44" />
+        </div>
+
+        <label for="catSelect" class="sr-only">Facility category to plot</label>
+        <select id="catSelect">
+          <option value="water_dispenser">Plot: Water Dispenser (Missing)</option>
+          <option value="motorcycle_parking">Plot: Motorcycle Parking (Missing)</option>
+          <option value="toilet">Plot: Toilet (Mapped)</option>
+        </select>
+
+        <label for="nameInput" class="sr-only">Optional facility name</label>
+        <input id="nameInput" type="text" placeholder="Optional facility name..." />
+
+        <div id="cursorInfo" class="hint" aria-live="polite">Click floor or outdoor area to plot WGS84 GPS</div>
+
+        <div class="action-row">
+          <button id="copyAllBtn" class="primary" type="button">Copy T12 JSON</button>
+          <button id="undoBtn" type="button" disabled>Undo</button>
+          <button id="deletePinBtn" class="danger" type="button" hidden>Delete Pin</button>
+          <button id="clearBtn" type="button">Clear</button>
+        </div>
+        <pre id="jsonPreview" aria-label="Generated T12 seed JSON">[]</pre>
+      </div>
+    </aside>
+
+    <nav class="right-rail" aria-label="3D view controls">
+      <button id="labelsBtn" class="rail-btn" type="button" aria-pressed="false" title="Toggle all labels (hover map to inspect)">Labels</button>
+      <button id="ctxBtn" class="rail-btn active" type="button" aria-pressed="true">Context</button>
+      <button id="panosBtn" class="rail-btn active" type="button" aria-pressed="true">360°</button>
+      <button id="mode3dBtn" class="rail-btn active" type="button" aria-pressed="true">3D</button>
+      <button id="modeTopBtn" class="rail-btn" type="button" aria-pressed="false">Top</button>
+      <button id="fitBtn" class="rail-btn" type="button">Fit</button>
+    </nav>
+
+    <section id="panoCard" class="pano-card" aria-label="Selected photosphere details">
+      <div class="pano-card-head">
+        <strong id="panoTitle" class="pano-title">360° Photosphere</strong>
+        <button id="panoCloseBtn" class="pano-close-btn" type="button" aria-label="Close photosphere card">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </div>
+      <div id="panoMeta" class="hint pano-meta"></div>
+      <a id="panoLink" class="pano-link" href="#" target="_blank" rel="noopener noreferrer">Open Google Maps 360°</a>
+    </section>
+
+    <div id="hoverTooltip" class="room-pill hover-tooltip" role="tooltip" aria-hidden="true">
+      <span id="hoverTitle" class="rn"></span>
+      <span id="hoverSub" class="rc"></span>
+    </div>
+
+    <div id="webglError" class="webgl-error" role="alert">
+      <strong>3D View Unavailable</strong>
+      <p class="hint">WebGL failed to initialize or lost context. Check browser hardware acceleration or network access to Three.js CDN and reload.</p>
+    </div>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const STORAGE_KEY = 'facilimap_t11_pins_v1';
+    const CATS = {
+      motorcycle_parking: { label: 'Motorcycle Parking', color: 0xf97316, defaultHours: '00:00 - 23:59' },
+      water_dispenser: { label: 'Water Dispenser', color: 0x0ea5e9, defaultHours: '08:00 - 22:00' },
+      toilet: { label: 'Toilet', color: 0x14b8a6, defaultHours: '08:00 - 22:00' },
+    };
+
+    const TILE_COLORS = {
+      lecture: 0xf0c96e,
+      lab: 0x4db3a2,
+      office: 0x6a8ec6,
+      social: 0x8cc265,
+      toilet: 0xe66e7d,
+      circ: 0xb0bac6,
+      service: 0xa99289,
+      green: 0x8bc98a,
+      bridge: 0xd9d6cc,
+      park: 0xf6c493,
+      lawn: 0xe5efe2,
+      hill: 0xcfe2cb,
+      road: 0x64748b,
+      walk: 0xe5d8c0,
+      bus: 0x2563eb,
+      canteen: 0xfdba74,
+      kk8: 0xcbd5e1,
+    };
+
+    // Least-squares affine WGS84 transform fitted against 7 OSM + Google Elevation control points
+    function planToGps(x, y) {
+      return {
+        lat: +(0.000001123 * x + 0.000014115 * y + 3.127719214).toFixed(6),
+        lon: +(0.000012522 * x + 0.000003596 * y + 101.649642698).toFixed(6),
+      };
+    }
+    function gpsToPlan(lat, lon) {
+      const dLat = lat - 3.127719214;
+      const dLon = lon - 101.649642698;
+      return {
+        x: +(-20821.336479 * dLat + 81729.620410 * dLon).toFixed(2),
+        y: +(72501.401310 * dLat - 6504.682545 * dLon).toFixed(2),
+      };
+    }
+
+    const PHOTOSPHERES = [
+      { id: 'CAoSFkNJSE0wb2dLRUlDQWdJQzZ6dHpySkE.', name: 'Front Parking / South A', lat: 3.127918, lng: 101.650491, date: '2014-02' },
+      { id: 'CAoSFkNJSE0wb2dLRUlDQWdJQzZ6dHpWWGc.', name: 'Dewan Kuliah / West B', lat: 3.128223, lng: 101.649954, date: '2014-02' },
+      { id: 'CAoSFkNJSE0wb2dLRUlDQWdJQzZ6dHlaYkE.', name: 'Block A Main Entrance (Indoor)', lat: 3.128138, lng: 101.650580, date: '2014-02' },
+      { id: 'CAoSFkNJSE0wb2dLRUlDQWdJQzZ6dHlORmc.', name: 'Block B Courtyard / Core (Indoor)', lat: 3.128354, lng: 101.650093, date: '2014-04' },
+      { id: 'CAoSF0NJSE0wb2dLRUlDQWdJQzZ6dHllM0FF', name: 'Block A North-East / Substation', lat: 3.128502, lng: 101.650757, date: '2014-02' },
+      { id: 'CAoSFkNJSE0wb2dLRUlDQWdJQzZ6dHllYUE.', name: 'North Courtyard / Parking', lat: 3.128698, lng: 101.650472, date: '2014-02' },
+      { id: 'CAoSF0NJSE0wb2dLRUlDQWdJQzZ6dHl0N2dF', name: 'Embun Cafe Stairs (West)', lat: 3.128664, lng: 101.650866, date: '2014-02' },
+      { id: 'CAoSFkNJSE0wb2dLRUlDQWdJQzZ6dHlaVUE.', name: 'Embun Cafe Pavilion (East)', lat: 3.128693, lng: 101.650958, date: '2014-02' },
+      { id: 'CAoSFkNJSE0wb2dLRUlDQWdJQzZ6dHl0WGc.', name: 'Embun Cafe / Drink Counter', lat: 3.128813, lng: 101.651062, date: '2014-02' },
+    ];
+
+    // Terrain baseGround: Block B = 0m, Block A = +2.87m (Google Elevation verified)
+    const FLOORS = {
+      B1: {
+        baseGround: 0, localLevel: 0, block: 'Block B', label: 'Level 1',
+        slab: { x1: 16, y1: 28, x2: 46, y2: 68, hole: { x1: 26, y1: 42, x2: 36, y2: 55 } },
+        semi: { cx: 16, cy: 48, r: 15, name: 'Dewan Kuliah', code: 'DK1 / DK2' },
+        trees: [{ x: 28, y: 45 }, { x: 34, y: 46 }, { x: 29, y: 53 }],
+        rooms: [
+          { name: 'Makmal Mikro 3', code: 'MM3', x1: 17, y1: 29, x2: 26, y2: 36, kind: 'lab', bldg: 'Block B', door: 'n' },
+          { name: 'Makmal Mikro 4', code: 'MM4', x1: 27, y1: 29, x2: 35, y2: 36, kind: 'lab', bldg: 'Block B', door: 'n' },
+          { name: 'Main Entrance', code: 'B1 ENTRY', x1: 35.5, y1: 28.5, x2: 38.5, y2: 32, kind: 'circ', bldg: 'Block B', open: true },
+          { name: 'Meeting Room', code: 'MR', x1: 38.5, y1: 29, x2: 45, y2: 36, kind: 'office', bldg: 'Block B', door: 'w' },
+          { name: '🛗 Lift', code: 'B-LIFT', x1: 19, y1: 38.5, x2: 22, y2: 41.5, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: '🪜 Stairs', code: 'B-CORE', x1: 22.5, y1: 38.5, x2: 25.5, y2: 41.5, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: 'Toilets (Central)', code: 'WC', x1: 19, y1: 44, x2: 24.5, y2: 49, kind: 'toilet', bldg: 'Block B', door: 'e' },
+          { name: 'Service Room', code: 'SRV', x1: 19, y1: 49.5, x2: 24.5, y2: 53.5, kind: 'service', bldg: 'Block B', door: 'e' },
+          { name: 'Landscape', code: 'COURTYARD', x1: 26, y1: 42, x2: 36, y2: 55, kind: 'green', bldg: 'Block B', open: true },
+          { name: 'Pondok', code: 'GAZEBO', x1: 31, y1: 48, x2: 35, y2: 52.5, kind: 'social', bldg: 'Block B', door: 'w' },
+          { name: 'Makmal Mikro 5', code: 'MM5', x1: 38.5, y1: 40, x2: 45, y2: 48, kind: 'lab', bldg: 'Block B', door: 'w' },
+          { name: 'Makmal Mikro 6', code: 'MM6', x1: 38.5, y1: 50, x2: 45, y2: 58, kind: 'lab', bldg: 'Block B', door: 'w' },
+          { name: 'Bilik Tutorial 1–3', code: 'BT1–3', x1: 38.5, y1: 60, x2: 45, y2: 67, kind: 'lecture', bldg: 'Block B', door: 'w' },
+          { name: 'Toilets (NW)', code: 'B1 WC', x1: 18, y1: 59, x2: 25, y2: 66.5, kind: 'toilet', bldg: 'Block B', door: 's' },
+          { name: '🪜 NW Stairs', code: 'B-NW', x1: 25.5, y1: 62, x2: 28.5, y2: 66.5, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: 'KK8 Entrance', code: 'NORTH', x1: 29, y1: 63, x2: 36, y2: 67.5, kind: 'circ', bldg: 'Block B', open: true },
+        ],
+      },
+      B2: {
+        baseGround: 0, localLevel: 1, block: 'Block B', label: 'Level 2',
+        slab: { x1: 16, y1: 29, x2: 46, y2: 67, hole: { x1: 26, y1: 43, x2: 35, y2: 54 } },
+        trees: [],
+        rooms: [
+          { name: 'Bilik Seminar 3', code: 'BS3', x1: 17, y1: 30, x2: 24, y2: 40, kind: 'lecture', bldg: 'Block B', door: 'e' },
+          { name: 'Makmal Mikro 7', code: 'MM7', x1: 27, y1: 30, x2: 35, y2: 40, kind: 'lab', bldg: 'Block B', door: 'n' },
+          { name: 'Makmal Mikro 8', code: 'MM8', x1: 37.5, y1: 30, x2: 45, y2: 41, kind: 'lab', bldg: 'Block B', door: 'w' },
+          { name: 'Student Lounge', code: 'SOCIAL', x1: 17, y1: 43, x2: 24, y2: 55, kind: 'social', bldg: 'Block B', door: 'e' },
+          { name: 'Bilik Tutorial 4–5', code: 'BT4–5', x1: 37.5, y1: 43, x2: 45, y2: 54, kind: 'lecture', bldg: 'Block B', door: 'w' },
+          { name: '🛗 Lift', code: 'B-LIFT', x1: 19, y1: 57, x2: 22, y2: 60, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: '🪜 Stairs', code: 'B-CORE', x1: 22.5, y1: 57, x2: 25.5, y2: 60, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: '🪜 NW Stairs', code: 'B-NW', x1: 17, y1: 62, x2: 20, y2: 66, kind: 'circ', bldg: 'Block B', door: 'e' },
+          { name: '🪜 East Stairs', code: 'B-EAST', x1: 28, y1: 57, x2: 33, y2: 65.5, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: 'Toilets B2', code: 'B2 WC', x1: 35, y1: 57, x2: 44, y2: 65.5, kind: 'toilet', bldg: 'Block B', door: 's' },
+        ],
+      },
+      B3: {
+        baseGround: 0, localLevel: 2, block: 'Block B', label: 'Level 3',
+        slab: { x1: 16, y1: 30, x2: 46, y2: 66 },
+        trees: [],
+        rooms: [
+          { name: 'Stroustrup Lab 1', code: 'SL1', x1: 17, y1: 31, x2: 29, y2: 51, kind: 'lab', bldg: 'Block B', door: 'e' },
+          { name: 'Stroustrup Lab 2', code: 'SL2', x1: 32.5, y1: 31, x2: 45, y2: 43, kind: 'lab', bldg: 'Block B', door: 'w' },
+          { name: 'Bridge Landing', code: 'LANDING', x1: 39, y1: 44, x2: 45.5, y2: 50, kind: 'circ', bldg: 'Block B', open: true },
+          { name: '🛗 Lift', code: 'B-LIFT', x1: 19, y1: 56, x2: 22, y2: 59, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: '🪜 Stairs', code: 'B-CORE', x1: 22.5, y1: 56, x2: 25.5, y2: 59, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: '🪜 NW Stairs', code: 'B-NW', x1: 17, y1: 61, x2: 20, y2: 65, kind: 'circ', bldg: 'Block B', door: 'e' },
+          { name: '🪜 East Stairs', code: 'B-EAST', x1: 28, y1: 56, x2: 33, y2: 64.5, kind: 'circ', bldg: 'Block B', door: 's' },
+          { name: 'Toilets B3', code: 'B3 WC', x1: 35, y1: 56, x2: 44, y2: 64.5, kind: 'toilet', bldg: 'Block B', door: 's' },
+          { name: 'Bridge B3 ↔ A2', code: 'LINK', x1: 46, y1: 44, x2: 56, y2: 50, kind: 'bridge', bldg: 'Bridge', open: true, bridgeTo: 'A2' },
+        ],
+      },
+      A1: {
+        baseGround: 2.87, localLevel: 0, block: 'Block A', label: 'Level 1',
+        slab: { x1: 56, y1: 16, x2: 88, y2: 56 },
+        trees: [],
+        rooms: [
+          { name: 'Toilets (Front)', code: 'A1 WC', x1: 57, y1: 18, x2: 63, y2: 26, kind: 'toilet', bldg: 'Block A', door: 'e' },
+          { name: 'Main Entrance', code: 'LOBBY', x1: 64, y1: 17, x2: 74, y2: 26, kind: 'circ', bldg: 'Block A', open: true },
+          { name: 'The Cube', code: 'SOCIAL', x1: 76, y1: 17, x2: 87, y2: 29, kind: 'social', bldg: 'Block A', door: 'w' },
+          { name: '🪜 Core Stairs', code: 'A-CORE', x1: 69, y1: 26.5, x2: 73, y2: 30, kind: 'circ', bldg: 'Block A', door: 's' },
+          { name: 'Bilik Kuliah 1', code: 'BK1', x1: 57, y1: 34, x2: 68, y2: 54.5, kind: 'lecture', bldg: 'Block A', door: 'e' },
+          { name: 'Central Lobby', code: 'FOYER', x1: 68.5, y1: 34, x2: 74.5, y2: 46, kind: 'circ', bldg: 'Block A', open: true },
+          { name: 'General Office', code: 'ADMIN', x1: 75, y1: 34, x2: 87, y2: 54.5, kind: 'office', bldg: 'Block A', door: 'w' },
+        ],
+      },
+      A2: {
+        baseGround: 2.87, localLevel: 1, block: 'Block A', label: 'Level 2',
+        slab: { x1: 56, y1: 16, x2: 88, y2: 56, hole: { x1: 67, y1: 31, x2: 76, y2: 42 } },
+        trees: [],
+        rooms: [
+          { name: 'CCNA Lab', code: 'CCNA', x1: 57, y1: 17, x2: 69, y2: 27.5, kind: 'lab', bldg: 'Block A', door: 'n' },
+          { name: 'Makmal Mikro 1', code: 'MM1', x1: 71, y1: 17, x2: 87, y2: 27.5, kind: 'lab', bldg: 'Block A', door: 'n' },
+          { name: '🪜 Core Stairs', code: 'A-CORE', x1: 69.5, y1: 27.5, x2: 73.5, y2: 30.5, kind: 'circ', bldg: 'Block A', door: 's' },
+          { name: 'Makmal Lanjutan', code: 'ML', x1: 57, y1: 31, x2: 64.5, y2: 42, kind: 'lab', bldg: 'Block A', door: 'e' },
+          { name: 'MM 2 / CTRL', code: 'MM2', x1: 78.5, y1: 31, x2: 87, y2: 43, kind: 'lab', bldg: 'Block A', door: 'w' },
+          { name: 'Bridge Landing', code: 'A2 LINK', x1: 56.5, y1: 44, x2: 61, y2: 49, kind: 'circ', bldg: 'Block A', open: true },
+          { name: '🪜 West Stairs', code: 'A-WEST', x1: 57, y1: 50, x2: 61, y2: 54.5, kind: 'circ', bldg: 'Block A', door: 'e' },
+          { name: 'Ladies WC & Surau', code: 'A2 WC', x1: 66, y1: 46.5, x2: 75, y2: 54.5, kind: 'toilet', bldg: 'Block A', door: 's' },
+          { name: 'PG Lounge', code: 'SOCIAL', x1: 76.5, y1: 46.5, x2: 83, y2: 54.5, kind: 'social', bldg: 'Block A', door: 's' },
+          { name: '🪜 East Stairs', code: 'A-EAST', x1: 83.5, y1: 46.5, x2: 87, y2: 54.5, kind: 'circ', bldg: 'Block A', door: 'w' },
+        ],
+      },
+      A3: {
+        baseGround: 2.87, localLevel: 2, block: 'Block A', label: 'Level 3',
+        slab: { x1: 56, y1: 16, x2: 88, y2: 56, hole: { x1: 67, y1: 31, x2: 76, y2: 42 } },
+        trees: [],
+        rooms: [
+          { name: 'Seminar Room 1', code: 'BS1', x1: 57, y1: 17, x2: 69, y2: 27.5, kind: 'lecture', bldg: 'Block A', door: 'n' },
+          { name: 'Seminar Room 2', code: 'BS2', x1: 71, y1: 17, x2: 87, y2: 27.5, kind: 'lecture', bldg: 'Block A', door: 'n' },
+          { name: '🪜 Core Stairs', code: 'A-CORE', x1: 69.5, y1: 27.5, x2: 73.5, y2: 30.5, kind: 'circ', bldg: 'Block A', door: 's' },
+          { name: 'Bilik Kuliah 2', code: 'BK2', x1: 57, y1: 31, x2: 64.5, y2: 43, kind: 'lecture', bldg: 'Block A', door: 'e' },
+          { name: "Lecturer's Rooms", code: 'STAFF', x1: 78.5, y1: 31, x2: 87, y2: 45, kind: 'office', bldg: 'Block A', door: 'w' },
+          { name: '🪜 West Stairs', code: 'A-WEST', x1: 57, y1: 46.5, x2: 61, y2: 54.5, kind: 'circ', bldg: 'Block A', door: 'e' },
+          { name: 'Mens WC & Surau', code: 'A3 WC', x1: 62, y1: 46.5, x2: 71, y2: 54.5, kind: 'toilet', bldg: 'Block A', door: 's' },
+          { name: "Dean's Office", code: 'OFFICE', x1: 72.5, y1: 46.5, x2: 83, y2: 54.5, kind: 'office', bldg: 'Block A', door: 's' },
+          { name: '🪜 East Stairs', code: 'A-EAST', x1: 83.5, y1: 46.5, x2: 87, y2: 54.5, kind: 'circ', bldg: 'Block A', door: 'w' },
+        ],
+      },
+    };
+
+    const MAIN_ROAD = [
+      [36, 98], [22, 80], [6, 62], [-3, 44], [1, 22], [16, 6], [44, -3], [72, -10], [96, -20]
+    ];
+    const EAST_BRANCH = [
+      [68, -9], [80, 10], [91, 34], [89, 56], [84, 76]
+    ];
+
+    const CONTEXT_GROUND = [
+      { x1: -14, y1: -22, x2: 118, y2: 100, h: 0.14, kind: 'lawn', clickable: true, roomName: 'Campus Lawn' },
+      { x1: 92, y1: -16, x2: 118, y2: 96, h: 2.2, kind: 'hill' },
+      { x1: 46, y1: 2, x2: 76, y2: 14, h: 0.28, kind: 'park', name: 'Front Parking', code: 'OSM (P)', clickable: true },
+      { x1: 44, y1: -6, x2: 54, y2: -1, h: 2.2, kind: 'bus', name: 'Bus Stop KL2346', code: 'T815 / UM' },
+      { x1: 10, y1: -14, x2: 26, y2: -5, h: 2.6, kind: 'kk8', name: 'SSU UM NO 2', code: 'SUBSTATION' },
+      { x1: -8, y1: 74, x2: 16, y2: 89, h: 3.0, kind: 'kk8', name: 'KK8 College', code: 'RESIDENTIAL' },
+    ];
+    const CONTEXT_TREES = [
+      { x: 98, y: 22 }, { x: 102, y: 34 }, { x: 105, y: 46 }, { x: 106, y: 78 },
+      { x: -6, y: 62 }, { x: 48, y: 74 }, { x: 96, y: 8 }, { x: 26, y: 80 }, { x: 100, y: 10 }, { x: 110, y: 62 },
+    ];
+
+    const SEED_RAW = [
+      { id: 't-b1', name: 'Block B L1 Toilet (OSM)', category: 'toilet', building: 'Block B', floorKey: 'B1', floor: 'Level 1', x: 21.0, y: 62.5 },
+      { id: 't-b2', name: 'Block B L2 Toilet', category: 'toilet', building: 'Block B', floorKey: 'B2', floor: 'Level 2', x: 38.0, y: 60.0 },
+      { id: 't-b3', name: 'Block B L3 Toilet', category: 'toilet', building: 'Block B', floorKey: 'B3', floor: 'Level 3', x: 38.0, y: 58.0 },
+      { id: 't-a1', name: 'Block A L1 Toilet (OSM)', category: 'toilet', building: 'Block A', floorKey: 'A1', floor: 'Level 1', x: 59.5, y: 22.0 },
+      { id: 't-a2', name: 'Block A L2 Ladies Toilet', category: 'toilet', building: 'Block A', floorKey: 'A2', floor: 'Level 2', x: 70.0, y: 50.0 },
+      { id: 't-a3', name: 'Block A L3 Mens Toilet', category: 'toilet', building: 'Block A', floorKey: 'A3', floor: 'Level 3', x: 65.0, y: 50.0 },
+      { id: 'w-a1', name: 'Block A L1 Water Dispenser (OSM)', category: 'water_dispenser', building: 'Block A', floorKey: 'A1', floor: 'Level 1', x: 64.0, y: 21.5 },
+    ];
+
+    const facilities = SEED_RAW.map(p => {
+      const gps = planToGps(p.x, p.y);
+      return {
+        ...p,
+        localY: 0.71,
+        latitude: gps.lat,
+        longitude: gps.lon,
+        opening_hours: CATS[p.category].defaultHours,
+        status: 'operational',
+        sample: true,
+      };
+    });
+
+    function loadSavedPins() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach(p => {
+            if (p && p.id && p.category && CATS[p.category] && typeof p.x === 'number' && typeof p.y === 'number') {
+              facilities.push({ ...p, sample: false });
+            }
+          });
+        }
+      } catch {}
+    }
+    function saveUserPins() {
+      try {
+        const userPins = facilities.filter(f => !f.sample);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(userPins));
+      } catch {}
+    }
+    loadSavedPins();
+
+    const wrap = document.getElementById('viewportWrap');
+    const labelsOverlay = document.getElementById('labelsOverlay');
+    const leftPanel = document.getElementById('leftPanel');
+    const panelToggleBtn = document.getElementById('panelToggleBtn');
+    const panoCard = document.getElementById('panoCard');
+    const cursorInfo = document.getElementById('cursorInfo');
+    const jsonPreview = document.getElementById('jsonPreview');
+    const undoBtn = document.getElementById('undoBtn');
+    const deletePinBtn = document.getElementById('deletePinBtn');
+    const panosBtn = document.getElementById('panosBtn');
+
+    const scene = new THREE.Scene();
+    const darkSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function syncSceneBackground() {
+      scene.background = new THREE.Color(darkSchemeQuery.matches ? 0x0f172a : 0xf4f6f9);
+    }
+    syncSceneBackground();
+
+    const camera = new THREE.PerspectiveCamera(40, wrap.clientWidth / wrap.clientHeight, 0.5, 600);
+    camera.position.set(16, 86, 138);
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      document.getElementById('webglError').classList.add('visible');
+      throw new Error('WebGLRenderer failed to initialize');
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.setAttribute('aria-label', 'Interactive 3D FCSIT campus floorplan map');
+    renderer.domElement.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      document.getElementById('webglError').classList.add('visible');
+    });
+    wrap.insertBefore(renderer.domElement, labelsOverlay);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(48, 10, 28);
+    controls.enableDamping = !reducedMotionQuery.matches;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 20;
+    controls.maxDistance = 260;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xdbe3ef, 0.85));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+    dirLight.position.set(75, 140, 95);
+    dirLight.target.position.set(50, 0, 30);
+    scene.add(dirLight.target);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.left = -85;
+    dirLight.shadow.camera.right = 85;
+    dirLight.shadow.camera.top = 85;
+    dirLight.shadow.camera.bottom = -85;
+    dirLight.shadow.camera.near = 10;
+    dirLight.shadow.camera.far = 300;
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.camera.updateProjectionMatrix();
+    scene.add(dirLight);
+
+    let floorFilter = 'ALL';
+    let spread = 44;
+    let showAllLabels = false;
+    let showContext = true;
+    let showPanos = true;
+    let selectedPinId = null;
+    let renderDirty = true;
+    let labelsDirty = true;
+    let isTopView = false;
+
+    function requestRender() {
+      renderDirty = true;
+    }
+
+    const floorGroups = {};
+    const contextGroup = new THREE.Group();
+    scene.add(contextGroup);
+    const clickableMeshes = [];
+    const hoverMeshes = [];
+    const panoMeshes = [];
+    const facilityPinMeshes = [];
+    const pinEntries = [];
+    const dynamicBridges = [];
+    const labelItems = [];
+    const pinGroup = new THREE.Group();
+    scene.add(pinGroup);
+    const panoGroup = new THREE.Group();
+    scene.add(panoGroup);
+
+    // Shared geometries & materials
+    const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 0.85 });
+    const slabMat = new THREE.MeshStandardMaterial({ color: 0xe8e7df, roughness: 0.9 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.78 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8d6e63 });
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0x58a665, roughness: 0.8 });
+    const trunkGeo = new THREE.CylinderGeometry(0.25, 0.32, 1.4, 8);
+    const crownGeo = new THREE.SphereGeometry(1.45, 12, 12);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.75 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+    const subWallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+    const subTealMat = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.7 });
+    const subOrangeMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.75 });
+
+    const tileMats = Object.fromEntries(
+      Object.entries(TILE_COLORS).map(([k, col]) => [k, new THREE.MeshStandardMaterial({ color: col, roughness: 0.88 })])
+    );
+    const pinStemMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+    const pinStemGeo = new THREE.CylinderGeometry(0.16, 0.16, 2.8, 8);
+    const pinHeadGeo = new THREE.SphereGeometry(1.0, 16, 16);
+    const catMats = Object.fromEntries(
+      Object.entries(CATS).map(([k, meta]) => [k, new THREE.MeshStandardMaterial({ color: meta.color })])
+    );
+    const panoStemMat = new THREE.MeshBasicMaterial({ color: 0x5b21b6 });
+    const panoPinMat = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.35 });
+    const panoStemGeo = new THREE.CylinderGeometry(0.14, 0.14, 2.8, 8);
+    const panoPinGeo = new THREE.OctahedronGeometry(1.05, 0);
+
+    function floorElevation(fk) {
+      if (fk === 'OUTDOOR') return 0;
+      const fl = FLOORS[fk];
+      const step = 3.8 + (spread / 100) * 11;
+      return fl.baseGround + fl.localLevel * step;
+    }
+
+    function makeRoomPill(title, code, variant = '') {
+      const div = document.createElement('div');
+      const cls = variant === true || variant === 'ctx' ? ' ctx' : (variant === 'sky' ? ' sky' : '');
+      div.className = 'room-pill' + cls;
+      const rn = document.createElement('span');
+      rn.className = 'rn';
+      rn.textContent = title;
+      const rc = document.createElement('span');
+      rc.className = 'rc';
+      rc.textContent = code;
+      div.append(rn, rc);
+      labelsOverlay.appendChild(div);
+      return div;
+    }
+
+    function createSlabWithHole(s) {
+      const shape = new THREE.Shape();
+      const yA = s.y1 - 70, yB = s.y2 - 70;
+      shape.moveTo(s.x1, yA);
+      shape.lineTo(s.x2, yA);
+      shape.lineTo(s.x2, yB);
+      shape.lineTo(s.x1, yB);
+      shape.closePath();
+
+      if (s.hole) {
+        const h = s.hole;
+        const hole = new THREE.Path();
+        const hyA = h.y1 - 70, hyB = h.y2 - 70;
+        hole.moveTo(h.x1, hyA);
+        hole.lineTo(h.x1, hyB);
+        hole.lineTo(h.x2, hyB);
+        hole.lineTo(h.x2, hyA);
+        hole.closePath();
+        shape.holes.push(hole);
+      }
+
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.55, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, slabMat);
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+
+      const outlinePts = [
+        new THREE.Vector3(s.x1, 0.57, 70 - s.y1),
+        new THREE.Vector3(s.x2, 0.57, 70 - s.y1),
+        new THREE.Vector3(s.x2, 0.57, 70 - s.y2),
+        new THREE.Vector3(s.x1, 0.57, 70 - s.y2),
+      ];
+      const outlineGeo = new THREE.BufferGeometry().setFromPoints(outlinePts);
+      const outlineMat = new THREE.LineBasicMaterial({ color: 0x1b2a4a, transparent: true, opacity: 0.35 });
+      mesh.add(new THREE.LineLoop(outlineGeo, outlineMat));
+      return mesh;
+    }
+
+    function createSemiCircleWing(s) {
+      const group = new THREE.Group();
+      const cy = s.cy - 70;
+
+      const semiSlabShape = new THREE.Shape();
+      semiSlabShape.moveTo(s.cx, cy);
+      semiSlabShape.absarc(s.cx, cy, s.r + 0.5, Math.PI / 2, 1.5 * Math.PI, false);
+      semiSlabShape.closePath();
+      const semiSlabGeo = new THREE.ExtrudeGeometry(semiSlabShape, { depth: 0.55, bevelEnabled: false });
+      semiSlabGeo.rotateX(-Math.PI / 2);
+      const semiSlabMesh = new THREE.Mesh(semiSlabGeo, slabMat);
+      semiSlabMesh.receiveShadow = true;
+      semiSlabMesh.castShadow = true;
+      semiSlabMesh.userData.floorKey = 'B1';
+      semiSlabMesh.userData.roomName = 'Dewan Kuliah Corridor';
+      semiSlabMesh.userData.bldg = 'Block B';
+      clickableMeshes.push(semiSlabMesh);
+      group.add(semiSlabMesh);
+
+      function addArcWedge(innerR, outerR, startDeg, endDeg, h, mat, roomName, code) {
+        const shape = new THREE.Shape();
+        const a1 = (startDeg * Math.PI) / 180;
+        const a2 = (endDeg * Math.PI) / 180;
+        shape.moveTo(s.cx + Math.cos(a1) * outerR, cy + Math.sin(a1) * outerR);
+        shape.absarc(s.cx, cy, outerR, a1, a2, false);
+        shape.lineTo(s.cx + Math.cos(a2) * innerR, cy + Math.sin(a2) * innerR);
+        shape.absarc(s.cx, cy, innerR, a2, a1, true);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+        geo.rotateX(-Math.PI / 2);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.y = 0.55;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.floorKey = 'B1';
+        mesh.userData.roomName = roomName;
+        mesh.userData.labelTitle = roomName;
+        mesh.userData.labelSub = `B1 · ${code}`;
+        mesh.userData.bldg = 'Block B';
+        clickableMeshes.push(mesh);
+        hoverMeshes.push(mesh);
+        group.add(mesh);
+        return mesh;
+      }
+
+      addArcWedge(2.2, 11.4, 93, 176, 1.9, tileMats.lecture, 'Dewan Kuliah 2', 'DK2');
+      addArcWedge(2.2, 11.4, 184, 267, 1.9, tileMats.lecture, 'Dewan Kuliah 1', 'DK1');
+      addArcWedge(12.4, 15.1, 94, 125, 1.4, tileMats.lecture, 'DK2 Annex', 'DK2-A');
+      addArcWedge(12.4, 15.1, 127, 158, 1.4, tileMats.lecture, 'Tutorial A', 'T-A');
+      addArcWedge(12.4, 15.1, 160, 199, 1.4, tileMats.service, 'AV Control', 'AV');
+      addArcWedge(12.4, 15.1, 201, 232, 1.4, tileMats.lecture, 'Tutorial B', 'T-B');
+      addArcWedge(12.4, 15.1, 234, 266, 1.4, tileMats.lecture, 'DK1 Annex', 'DK1-A');
+      return group;
+    }
+
+    // Single ribbon BufferGeometry per road curve
+    function addRibbon(group, coords, halfW = 2.6, labelName = 'Lingkungan Budi') {
+      const pts = coords.map(([x, y]) => new THREE.Vector3(x, 0.08, 70 - y));
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const sampled = curve.getPoints(80);
+      const positions = [];
+      const indices = [];
+      for (let i = 0; i < sampled.length; i++) {
+        const p = sampled[i];
+        const prev = sampled[Math.max(0, i - 1)];
+        const next = sampled[Math.min(sampled.length - 1, i + 1)];
+        const tx = next.x - prev.x;
+        const tz = next.z - prev.z;
+        const len = Math.hypot(tx, tz) || 1;
+        const nx = -tz / len;
+        const nz = tx / len;
+        positions.push(p.x - nx * halfW, 0.08, p.z - nz * halfW);
+        positions.push(p.x + nx * halfW, 0.08, p.z + nz * halfW);
+        if (i < sampled.length - 1) {
+          const base = i * 2;
+          indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const roadMesh = new THREE.Mesh(geo, tileMats.road);
+      roadMesh.receiveShadow = true;
+      roadMesh.userData.floorKey = 'OUTDOOR';
+      roadMesh.userData.roomName = labelName;
+      roadMesh.userData.labelTitle = labelName;
+      roadMesh.userData.labelSub = 'CAMPUS ROAD';
+      roadMesh.userData.bldg = 'Outdoor';
+      clickableMeshes.push(roadMesh);
+      hoverMeshes.push(roadMesh);
+      group.add(roadMesh);
+    }
+
+    function addBox(group, x1, y1, x2, y2, yBase, h, mat) {
+      const w = x2 - x1, d = y2 - y1;
+      if (w <= 0.05 || d <= 0.05) return null;
+      const mesh = new THREE.Mesh(unitBoxGeo, mat);
+      mesh.scale.set(w, h, d);
+      mesh.position.set((x1 + x2) / 2, yBase + h / 2, 70 - (y1 + y2) / 2);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      return mesh;
+    }
+
+    function addTree(group, x, y, yBase) {
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.set(x, yBase + 0.7, 70 - y);
+      const crown = new THREE.Mesh(crownGeo, crownMat);
+      crown.position.set(x, yBase + 2.1, 70 - y);
+      crown.castShadow = true;
+      group.add(trunk, crown);
+    }
+
+    function addHollowRoom(group, r, yBase, fk) {
+      const tileMat = tileMats[r.kind] || tileMats.office;
+      const tile = addBox(group, r.x1, r.y1, r.x2, r.y2, yBase, 0.16, tileMat);
+      if (tile) {
+        tile.userData.floorKey = fk;
+        tile.userData.roomName = r.name;
+        tile.userData.labelTitle = r.name;
+        tile.userData.labelSub = `${fk} · ${r.code}`;
+        tile.userData.bldg = r.bldg;
+        clickableMeshes.push(tile);
+        hoverMeshes.push(tile);
+        if (r.bridgeTo) {
+          for (const side of [-0.48, 0.48]) {
+            const rail = new THREE.Mesh(unitBoxGeo, postMat);
+            rail.scale.set(1, 3.5, 0.03);
+            rail.position.set(0, 2.25, side);
+            rail.castShadow = true;
+            tile.add(rail);
+          }
+          for (const px of [-0.46, 0.46]) {
+            for (const pz of [-0.46, 0.46]) {
+              const post = new THREE.Mesh(unitBoxGeo, postMat);
+              post.scale.set(0.025, 15.0, 0.04);
+              post.position.set(px, 8.0, pz);
+              post.castShadow = true;
+              tile.add(post);
+            }
+          }
+          const canopy = new THREE.Mesh(unitBoxGeo, canopyMat);
+          canopy.scale.set(1, 1.0, 1.04);
+          canopy.position.set(0, 15.5, 0);
+          canopy.castShadow = true;
+          canopy.receiveShadow = true;
+          tile.add(canopy);
+          dynamicBridges.push({
+            mesh: tile,
+            fromFk: fk,
+            toFk: r.bridgeTo,
+            dx: r.x2 - r.x1,
+            dz: r.y2 - r.y1,
+            baseOffset: yBase,
+          });
+        }
+      }
+      if (r.open) return;
+
+      const t = 0.38, wh = 2.3, dw = 2.0, dh = 1.65, lh = wh - dh;
+      const mx = (r.x1 + r.x2) / 2, my = (r.y1 + r.y2) / 2;
+
+      if (r.door === 's' && (r.x2 - r.x1) > dw + 2) {
+        addBox(group, r.x1, r.y1, mx - dw / 2, r.y1 + t, yBase + 0.16, wh, wallMat);
+        addBox(group, mx + dw / 2, r.y1, r.x2, r.y1 + t, yBase + 0.16, wh, wallMat);
+        addBox(group, mx - dw / 2, r.y1, mx + dw / 2, r.y1 + t, yBase + 0.16 + dh, lh, wallMat);
+      } else {
+        addBox(group, r.x1, r.y1, r.x2, r.y1 + t, yBase + 0.16, wh, wallMat);
+      }
+      if (r.door === 'n' && (r.x2 - r.x1) > dw + 2) {
+        addBox(group, r.x1, r.y2 - t, mx - dw / 2, r.y2, yBase + 0.16, wh, wallMat);
+        addBox(group, mx + dw / 2, r.y2 - t, r.x2, r.y2, yBase + 0.16, wh, wallMat);
+        addBox(group, mx - dw / 2, r.y2 - t, mx + dw / 2, r.y2, yBase + 0.16 + dh, lh, wallMat);
+      } else {
+        addBox(group, r.x1, r.y2 - t, r.x2, r.y2, yBase + 0.16, wh, wallMat);
+      }
+      if (r.door === 'w' && (r.y2 - r.y1) > dw + 2) {
+        addBox(group, r.x1, r.y1 + t, r.x1 + t, my - dw / 2, yBase + 0.16, wh, wallMat);
+        addBox(group, r.x1, my + dw / 2, r.x1 + t, r.y2 - t, yBase + 0.16, wh, wallMat);
+        addBox(group, r.x1, my - dw / 2, r.x1 + t, my + dw / 2, yBase + 0.16 + dh, lh, wallMat);
+      } else {
+        addBox(group, r.x1, r.y1 + t, r.x1 + t, r.y2 - t, yBase + 0.16, wh, wallMat);
+      }
+      if (r.door === 'e' && (r.y2 - r.y1) > dw + 2) {
+        addBox(group, r.x2 - t, r.y1 + t, r.x2, my - dw / 2, yBase + 0.16, wh, wallMat);
+        addBox(group, r.x2 - t, my + dw / 2, r.x2, r.y2 - t, yBase + 0.16, wh, wallMat);
+        addBox(group, r.x2 - t, my - dw / 2, r.x2, my + dw / 2, yBase + 0.16 + dh, lh, wallMat);
+      } else {
+        addBox(group, r.x2 - t, r.y1 + t, r.x2, r.y2 - t, yBase + 0.16, wh, wallMat);
+      }
+    }
+
+    function addDiagonalCoveredLink(group, x1, y1, x2, y2, width, fromFk, toFk, yBase, name, code) {
+      const dx = x2 - x1;
+      const dyPlan = y2 - y1;
+      const horizLen = Math.hypot(dx, dyPlan);
+      const yaw = Math.atan2(dyPlan, dx);
+
+      const pivot = new THREE.Group();
+      pivot.rotation.order = 'YXZ';
+      pivot.rotation.y = yaw;
+      pivot.position.set((x1 + x2) / 2, yBase + 0.08, 70 - (y1 + y2) / 2);
+
+      const deck = new THREE.Mesh(unitBoxGeo, tileMats.bridge);
+      deck.scale.set(horizLen, 0.16, width);
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      deck.userData.floorKey = fromFk;
+      deck.userData.roomName = name;
+      deck.userData.labelTitle = name;
+      deck.userData.labelSub = code;
+      deck.userData.bldg = 'Link';
+      clickableMeshes.push(deck);
+      hoverMeshes.push(deck);
+      pivot.add(deck);
+
+      for (const sideZ of [-(width / 2 - 0.09), width / 2 - 0.09]) {
+        const parapet = new THREE.Mesh(unitBoxGeo, wallMat);
+        parapet.scale.set(horizLen, 0.72, 0.18);
+        parapet.position.set(0, 0.44, sideZ);
+        parapet.castShadow = true;
+        parapet.receiveShadow = true;
+        pivot.add(parapet);
+      }
+      for (const px of [-(horizLen / 2 - 0.5), horizLen / 2 - 0.5]) {
+        for (const pz of [-(width / 2 - 0.14), width / 2 - 0.14]) {
+          const post = new THREE.Mesh(unitBoxGeo, postMat);
+          post.scale.set(0.22, 2.3, 0.22);
+          post.position.set(px, 1.23, pz);
+          post.castShadow = true;
+          pivot.add(post);
+        }
+      }
+      const roof = new THREE.Mesh(unitBoxGeo, canopyMat);
+      roof.scale.set(horizLen + 0.4, 0.18, width + 0.5);
+      roof.position.set(0, 2.45, 0);
+      roof.castShadow = true;
+      roof.receiveShadow = true;
+      pivot.add(roof);
+
+      group.add(pivot);
+      dynamicBridges.push({
+        isDiagonal: true,
+        pivot,
+        fromFk,
+        toFk,
+        horizLen,
+        baseOffset: yBase,
+      });
+
+      const div = makeRoomPill(name, code);
+      labelItems.push({
+        fk: fromFk,
+        div,
+        localPos: new THREE.Vector3((x1 + x2) / 2, 3.35, 70 - (y1 + y2) / 2),
+      });
+    }
+
+    function updateBridges() {
+      dynamicBridges.forEach(b => {
+        const dy = floorElevation(b.toFk) - floorElevation(b.fromFk);
+        if (b.isDiagonal) {
+          b.pivot.position.y = b.baseOffset + 0.08 + dy / 2;
+          b.pivot.rotation.z = Math.atan2(dy, b.horizLen);
+          b.pivot.scale.x = Math.hypot(b.horizLen, dy) / b.horizLen;
+        } else {
+          b.mesh.position.y = b.baseOffset + 0.08 + dy / 2;
+          b.mesh.rotation.z = Math.atan2(dy, b.dx);
+          b.mesh.scale.set(Math.hypot(b.dx, dy), 0.16, b.dz);
+        }
+      });
+    }
+
+    function buildScene() {
+      Object.values(floorGroups).forEach(g => scene.remove(g));
+      while (contextGroup.children.length) contextGroup.remove(contextGroup.children[0]);
+      clickableMeshes.length = 0;
+      hoverMeshes.length = 0;
+      dynamicBridges.length = 0;
+      labelItems.length = 0;
+      labelsOverlay.textContent = '';
+
+      addRibbon(contextGroup, MAIN_ROAD, 2.6, 'Lingkungan Budi');
+      addRibbon(contextGroup, EAST_BRANCH, 2.3, 'Lingkungan Budi (East Branch)');
+      const roadDiv = makeRoomPill('Lingkungan Budi', 'MAIN ROAD', true);
+      labelItems.push({ isCtx: true, div: roadDiv, localPos: new THREE.Vector3(12, 1.4, 70 - 8) });
+      const northExitDiv = makeRoomPill('To KK10 / KK8 ↗', 'NORTH EXIT', true);
+      labelItems.push({ isCtx: true, alwaysShow: true, div: northExitDiv, localPos: new THREE.Vector3(36, 1.4, 70 - 98) });
+      const southExitDiv = makeRoomPill('To APM / UM Central ↘', 'SOUTH EXIT', true);
+      labelItems.push({ isCtx: true, alwaysShow: true, div: southExitDiv, localPos: new THREE.Vector3(96, 1.4, 70 - (-20)) });
+
+      // Diagonal SW-NE North Parking (matching satellite angle)
+      const northPark = new THREE.Mesh(unitBoxGeo, tileMats.park);
+      northPark.scale.set(30, 0.28, 12);
+      northPark.position.set(81, -0.21, 70 - 78);
+      northPark.rotation.y = 0.38;
+      northPark.receiveShadow = true;
+      northPark.userData.floorKey = 'OUTDOOR';
+      northPark.userData.roomName = 'North Parking';
+      northPark.userData.labelTitle = 'North Parking';
+      northPark.userData.labelSub = 'TLK FSKTM';
+      northPark.userData.bldg = 'Outdoor';
+      clickableMeshes.push(northPark);
+      hoverMeshes.push(northPark);
+      contextGroup.add(northPark);
+      const npDiv = makeRoomPill('North Parking', 'TLK FSKTM', true);
+      labelItems.push({ isCtx: true, div: npDiv, localPos: new THREE.Vector3(81, 1.2, 70 - 78) });
+
+      CONTEXT_GROUND.forEach(c => {
+        const mat = tileMats[c.kind] || tileMats.office;
+        const m = addBox(contextGroup, c.x1, c.y1, c.x2, c.y2, -0.35, c.h, mat);
+        if (m && c.clickable) {
+          m.userData.floorKey = 'OUTDOOR';
+          m.userData.roomName = c.name || c.roomName || 'Outdoor';
+          m.userData.bldg = 'Outdoor';
+          clickableMeshes.push(m);
+        }
+        if (m && c.name) {
+          m.userData.labelTitle = c.name;
+          m.userData.labelSub = c.code;
+          hoverMeshes.push(m);
+          const div = makeRoomPill(c.name, c.code, true);
+          labelItems.push({
+            isCtx: true,
+            div,
+            localPos: new THREE.Vector3((c.x1 + c.x2) / 2, c.h + 0.9, 70 - (c.y1 + c.y2) / 2),
+          });
+        }
+      });
+      CONTEXT_TREES.forEach(tr => addTree(contextGroup, tr.x, tr.y, tr.x > 92 ? 1.8 : -0.2));
+
+      // Covered parking shelter along Front Parking (clickable bay)
+      const bayFloor = addBox(contextGroup, 46.2, 2.2, 51.8, 13.8, -0.04, 0.12, tileMats.park);
+      if (bayFloor) {
+        bayFloor.userData.floorKey = 'OUTDOOR';
+        bayFloor.userData.roomName = 'Covered Parking Bay';
+        bayFloor.userData.labelTitle = 'Covered Parking Bay';
+        bayFloor.userData.labelSub = 'FRONT PARKING';
+        bayFloor.userData.bldg = 'Outdoor';
+        clickableMeshes.push(bayFloor);
+        hoverMeshes.push(bayFloor);
+      }
+      addBox(contextGroup, 46.2, 2.2, 51.8, 13.8, 2.1, 0.25, roofMat);
+      for (const py of [2.6, 8.0, 13.4]) {
+        addBox(contextGroup, 46.4, py - 0.15, 46.8, py + 0.15, 0.0, 2.1, postMat);
+        addBox(contextGroup, 51.2, py - 0.15, 51.6, py + 0.15, 0.0, 2.1, postMat);
+      }
+
+      // Two small roadside utility/substation buildings
+      addBox(contextGroup, 72, 60, 80, 66, 0.0, 2.1, subWallMat);
+      addBox(contextGroup, 71.9, 59.9, 80.1, 66.1, 1.0, 0.35, subTealMat);
+      addBox(contextGroup, 80.2, 61, 83.6, 65, 0.0, 2.3, subOrangeMat);
+
+      // Embun Cafe open-air hillside pavilion + uphill stairs
+      const cafeFloor = addBox(contextGroup, 88, 59, 103, 72, 3.6, 0.3, subWallMat);
+      if (cafeFloor) {
+        cafeFloor.userData.floorKey = 'OUTDOOR';
+        cafeFloor.userData.roomName = 'Embun Cafe';
+        cafeFloor.userData.labelTitle = 'Embun Cafe';
+        cafeFloor.userData.labelSub = 'CANTEEN (+4.3m)';
+        cafeFloor.userData.bldg = 'Outdoor';
+        clickableMeshes.push(cafeFloor);
+        hoverMeshes.push(cafeFloor);
+      }
+      addBox(contextGroup, 87.5, 58.5, 103.5, 72.5, 6.4, 0.35, tileMats.canteen);
+      for (const [px, py] of [[88.5, 59.5], [102.5, 59.5], [88.5, 71.5], [102.5, 71.5]]) {
+        addBox(contextGroup, px - 0.3, py - 0.3, px + 0.3, py + 0.3, 3.9, 2.5, subWallMat);
+      }
+      for (let s = 0; s < 6; s++) {
+        addBox(contextGroup, 85.0 + s * 0.5, 61, 85.5 + s * 0.5, 65, 0.0, 0.6 + s * 0.6, subWallMat);
+      }
+      const cafeDiv = makeRoomPill('Embun Cafe', 'CANTEEN (+4.3m)', true);
+      labelItems.push({ isCtx: true, div: cafeDiv, localPos: new THREE.Vector3(95.5, 7.6, 70 - 65.5) });
+
+      // Outdoor pedestrian pathways connecting entrances, bus stop, KK8 & Embun Cafe
+      const WALKWAYS = [
+        [48, -1, 52, 16, 'Bus Stop -> Block A Path'],
+        [52, 13, 68, 16.5, 'Block A Front Walkway'],
+        [34, 13, 48, 16.5, 'Front Walkway -> Block B'],
+        [34, 16, 38, 28, 'Block B South Entrance Path'],
+        [13, 68, 18, 75, 'Block B -> KK8 College Path'],
+        [84, 55, 86, 63, 'Block A -> Embun Cafe Path'],
+      ];
+      WALKWAYS.forEach(([x1, y1, x2, y2, name]) => {
+        const wMesh = addBox(contextGroup, x1, y1, x2, y2, -0.10, 0.20, tileMats.walk);
+        if (wMesh) {
+          wMesh.userData.floorKey = 'OUTDOOR';
+          wMesh.userData.roomName = name;
+          wMesh.userData.labelTitle = name;
+          wMesh.userData.labelSub = 'WALKWAY';
+          wMesh.userData.bldg = 'Outdoor';
+          clickableMeshes.push(wMesh);
+          hoverMeshes.push(wMesh);
+        }
+      });
+
+      // Always-visible sky markers floating above Block B (M15) and Block A (M16)
+      const blockBSkyDiv = makeRoomPill('Block B', 'M15 · 3 FLOORS', 'sky');
+      labelItems.push({
+        isCtx: false,
+        fk: 'B3',
+        skyBlock: 'B',
+        alwaysShow: true,
+        div: blockBSkyDiv,
+        localPos: new THREE.Vector3(31, 7.5, 70 - 48),
+      });
+      const blockASkyDiv = makeRoomPill('Block A', 'M16 · +2.87m', 'sky');
+      labelItems.push({
+        isCtx: false,
+        fk: 'A3',
+        skyBlock: 'A',
+        alwaysShow: true,
+        div: blockASkyDiv,
+        localPos: new THREE.Vector3(72, 7.5, 70 - 36),
+      });
+
+      // 9 clickable 360° photosphere camera pins
+      panoMeshes.length = 0;
+      while (panoGroup.children.length) panoGroup.remove(panoGroup.children[0]);
+      PHOTOSPHERES.forEach(p => {
+        const pt = gpsToPlan(p.lat, p.lng);
+        const isCafe = p.name.includes('Embun');
+        const yBase = isCafe ? 4.0 : 0.2;
+        const wz = 70 - pt.y;
+        const stem = new THREE.Mesh(panoStemGeo, panoStemMat);
+        stem.position.set(pt.x, yBase + 1.4, wz);
+        const camPin = new THREE.Mesh(panoPinGeo, panoPinMat);
+        camPin.position.set(pt.x, yBase + 3.0, wz);
+        camPin.userData.pano = p;
+        panoMeshes.push(camPin);
+        panoGroup.add(stem, camPin);
+      });
+
+      Object.entries(FLOORS).forEach(([fk, fl]) => {
+        const g = new THREE.Group();
+        g.position.y = floorElevation(fk);
+
+        const slabMesh = createSlabWithHole(fl.slab);
+        slabMesh.userData.floorKey = fk;
+        slabMesh.userData.bldg = fl.block;
+        clickableMeshes.push(slabMesh);
+        g.add(slabMesh);
+
+        if (fl.semi) {
+          const semiGroup = createSemiCircleWing(fl.semi);
+          g.add(semiGroup);
+          labelItems.push(
+            {
+              fk,
+              div: makeRoomPill('Dewan Kuliah 2', 'DK2'),
+              localPos: new THREE.Vector3(9.5, 3.0, 70 - 54),
+            },
+            {
+              fk,
+              div: makeRoomPill('Dewan Kuliah 1', 'DK1'),
+              localPos: new THREE.Vector3(9.5, 3.0, 70 - 42),
+            }
+          );
+        }
+
+        fl.trees.forEach(tr => addTree(g, tr.x, tr.y, 0.55));
+
+        fl.rooms.forEach(r => {
+          addHollowRoom(g, r, 0.55, fk);
+          const div = makeRoomPill(r.name, r.code);
+          labelItems.push({
+            fk,
+            div,
+            localPos: new THREE.Vector3((r.x1 + r.x2) / 2, 3.35, 70 - (r.y1 + r.y2) / 2),
+          });
+        });
+
+        floorGroups[fk] = g;
+        scene.add(g);
+      });
+      if (floorGroups.B1) {
+        addDiagonalCoveredLink(floorGroups.B1, 46, 40, 56, 32, 3.8, 'B1', 'A1', 0.55, 'Link B1 ↔ A1', 'COVERED WALK');
+      }
+      syncVisibility();
+      rebuildPins();
+    }
+
+    function updatePinElevations() {
+      pinEntries.forEach(entry => {
+        const surfaceY = floorElevation(entry.f.floorKey) + (entry.f.localY ?? 0.71);
+        entry.stem.position.y = surfaceY + 1.4;
+        entry.head.position.y = surfaceY + 3.0;
+      });
+      requestRender();
+    }
+
+    function syncVisibility() {
+      const hasGroundContext = floorFilter === 'ALL' || floorFilter === 'B1' || floorFilter === 'A1';
+      contextGroup.visible = showContext && hasGroundContext;
+      panoGroup.visible = showPanos && hasGroundContext;
+      panosBtn.disabled = !hasGroundContext;
+      if (!panoGroup.visible) panoCard.classList.remove('visible');
+
+      Object.entries(floorGroups).forEach(([fk, g]) => {
+        g.position.y = floorElevation(fk);
+        g.visible = floorFilter === 'ALL' || floorFilter === fk;
+      });
+      updateBridges();
+      labelsDirty = true;
+      requestRender();
+    }
+
+    function updateSelectionUi() {
+      const userCount = facilities.filter(f => !f.sample).length;
+      undoBtn.disabled = userCount === 0;
+      const sel = facilities.find(f => f.id === selectedPinId);
+      deletePinBtn.hidden = !(sel && !sel.sample);
+      pinEntries.forEach(entry => {
+        const s = entry.f.id === selectedPinId ? 1.35 : 1.0;
+        entry.head.scale.set(s, s, s);
+      });
+      requestRender();
+    }
+
+    function rebuildPins() {
+      while (pinGroup.children.length) pinGroup.remove(pinGroup.children[0]);
+      facilityPinMeshes.length = 0;
+      pinEntries.length = 0;
+
+      const hasGroundContext = floorFilter === 'ALL' || floorFilter === 'B1' || floorFilter === 'A1';
+      facilities.forEach(f => {
+        const visible = f.floorKey === 'OUTDOOR'
+          ? (showContext && hasGroundContext)
+          : (floorFilter === 'ALL' || floorFilter === f.floorKey);
+        if (!visible) return;
+
+        const surfaceY = floorElevation(f.floorKey) + (f.localY ?? 0.71);
+        const wz = 70 - f.y;
+        const stem = new THREE.Mesh(pinStemGeo, pinStemMat);
+        stem.position.set(f.x, surfaceY + 1.4, wz);
+        const head = new THREE.Mesh(pinHeadGeo, catMats[f.category]);
+        head.position.set(f.x, surfaceY + 3.0, wz);
+        head.userData.facility = f;
+        facilityPinMeshes.push(head);
+        pinEntries.push({ f, stem, head });
+        pinGroup.add(stem, head);
+      });
+
+      const clean = facilities.map(({ id, sample, floorKey, localY, x, y, ...rest }) => rest);
+      jsonPreview.textContent = JSON.stringify(clean, null, 2);
+      updateSelectionUi();
+      requestRender();
+    }
+
+    function setPanelCollapsed(collapsed) {
+      leftPanel.classList.toggle('collapsed', collapsed);
+      panelToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+      panelToggleBtn.textContent = collapsed ? 'Controls' : 'Hide';
+    }
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      setPanelCollapsed(true);
+    }
+    panelToggleBtn.addEventListener('click', () => {
+      setPanelCollapsed(!leftPanel.classList.contains('collapsed'));
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const activePointers = new Map();
+    let multiTouchGesture = false;
+    let downPos = null;
+
+    const hoverTooltip = document.getElementById('hoverTooltip');
+    const hoverTitle = document.getElementById('hoverTitle');
+    const hoverSub = document.getElementById('hoverSub');
+
+    function hideHoverTip() {
+      hoverTooltip.classList.remove('visible');
+    }
+    function showHoverTip(title, sub, x, y) {
+      hoverTitle.textContent = title;
+      hoverSub.textContent = sub;
+      hoverTooltip.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y - 16)}px, 0) translate(-50%, -100%)`;
+      hoverTooltip.classList.add('visible');
+    }
+
+    function getRaycastTargets() {
+      const targets = clickableMeshes.filter(m => m.parent && m.parent.visible);
+      if (panoGroup.visible) targets.push(...panoMeshes);
+      if (facilityPinMeshes.length) targets.push(...facilityPinMeshes);
+      return targets;
+    }
+    function getHoverTargets() {
+      const targets = hoverMeshes.filter(m => m.parent && m.parent.visible);
+      if (panoGroup.visible) targets.push(...panoMeshes);
+      if (facilityPinMeshes.length) targets.push(...facilityPinMeshes);
+      return targets;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      hideHoverTip();
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size > 1) {
+        multiTouchGesture = true;
+        downPos = null;
+        return;
+      }
+      multiTouchGesture = false;
+      downPos = { x: e.clientX, y: e.clientY, type: e.pointerType };
+    });
+
+    function clearPointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        downPos = null;
+      }
+      hideHoverTip();
+    }
+    renderer.domElement.addEventListener('pointercancel', clearPointer);
+    renderer.domElement.addEventListener('pointerleave', hideHoverTip);
+    window.addEventListener('blur', () => {
+      activePointers.clear();
+      multiTouchGesture = false;
+      downPos = null;
+      hideHoverTip();
+    });
+
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (activePointers.size > 0) {
+        hideHoverTip();
+        return;
+      }
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(getHoverTargets(), false);
+      if (!hits.length) {
+        renderer.domElement.style.cursor = 'grab';
+        hideHoverTip();
+        return;
+      }
+      const first = hits[0].object;
+      if (first.userData.pano) {
+        const p = first.userData.pano;
+        renderer.domElement.style.cursor = 'pointer';
+        showHoverTip(p.name, `360° PHOTO · ${p.date}`, e.clientX, e.clientY);
+      } else if (first.userData.facility) {
+        const f = first.userData.facility;
+        renderer.domElement.style.cursor = 'pointer';
+        showHoverTip(f.name, `${f.floor} · ${CATS[f.category].label}`, e.clientX, e.clientY);
+      } else {
+        renderer.domElement.style.cursor = 'crosshair';
+        const t = first.userData.labelTitle || first.userData.roomName;
+        const s = first.userData.labelSub || first.userData.floorKey || '';
+        if (t) showHoverTip(t, s, e.clientX, e.clientY);
+        else hideHoverTip();
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', e => {
+      const wasMulti = multiTouchGesture;
+      const start = downPos;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) multiTouchGesture = false;
+      downPos = null;
+      if (wasMulti || !start) return;
+
+      const tapLimit = start.type === 'touch' ? 10 : 4;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > tapLimit) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(getRaycastTargets(), false);
+      if (!hits.length) return;
+      const hit = hits[0];
+
+      if (hit.object.userData.pano) {
+        const p = hit.object.userData.pano;
+        const url = `https://www.google.com/maps/@?api=1&map_action=pano&pano=${encodeURIComponent(p.id)}`;
+        document.getElementById('panoTitle').textContent = p.name;
+        document.getElementById('panoMeta').textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · ${p.date} · © Raymond Wong`;
+        document.getElementById('panoLink').href = url;
+        panoCard.classList.add('visible');
+        if (window.matchMedia('(max-width: 768px)').matches) setPanelCollapsed(true);
+        cursorInfo.textContent = `360° Pano: ${p.name}`;
+        return;
+      }
+
+      if (hit.object.userData.facility) {
+        const f = hit.object.userData.facility;
+        selectedPinId = f.id;
+        updateSelectionUi();
+        cursorInfo.textContent = f.sample
+          ? `Sample pin (read-only): ${f.name}`
+          : `Selected: ${f.name} (${f.latitude}, ${f.longitude})`;
+        return;
+      }
+
+      const fk = hit.object.userData.floorKey || (floorFilter === 'ALL' ? 'OUTDOOR' : floorFilter);
+      const x = +Math.max(-14, Math.min(118, hit.point.x)).toFixed(2);
+      const y = +Math.max(-16, Math.min(96, 70 - hit.point.z)).toFixed(2);
+      const localY = +(hit.point.y - floorElevation(fk)).toFixed(3);
+      const gps = planToGps(x, y);
+      const cat = document.getElementById('catSelect').value;
+      const customName = document.getElementById('nameInput').value.trim();
+      const bldg = hit.object.userData.bldg || (fk === 'OUTDOOR' ? 'Outdoor' : FLOORS[fk].block);
+      const rm = hit.object.userData.roomName || fk;
+      const floorLabel = fk === 'OUTDOOR' ? 'Ground / Outdoor' : FLOORS[fk].label;
+
+      const newPin = {
+        id: 'u-' + Date.now(),
+        name: customName || `${fk === 'OUTDOOR' ? 'Outdoor' : fk} ${rm} ${CATS[cat].label}`,
+        category: cat,
+        building: bldg,
+        floorKey: fk,
+        floor: floorLabel,
+        localY,
+        x,
+        y,
+        latitude: gps.lat,
+        longitude: gps.lon,
+        opening_hours: CATS[cat].defaultHours,
+        status: 'operational',
+        sample: false,
+      };
+      facilities.push(newPin);
+      selectedPinId = newPin.id;
+      saveUserPins();
+      document.getElementById('nameInput').value = '';
+      cursorInfo.textContent = `Plotted (${gps.lat}, ${gps.lon}) on ${fk}`;
+      rebuildPins();
+    });
+
+    document.querySelectorAll('.fl-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        floorFilter = btn.dataset.floor;
+        document.querySelectorAll('.fl-btn').forEach(b => {
+          const isActive = b === btn;
+          b.classList.toggle('active', isActive);
+          b.setAttribute('aria-pressed', String(isActive));
+        });
+        cursorInfo.textContent = floorFilter === 'ALL'
+          ? 'Showing all FCSIT floors + surroundings'
+          : `Plotting on ${FLOORS[floorFilter].block} ${FLOORS[floorFilter].label} (${floorFilter})`;
+        syncVisibility();
+        rebuildPins();
+      });
+    });
+
+    document.getElementById('spreadSlider').addEventListener('input', e => {
+      spread = Number(e.target.value);
+      syncVisibility();
+      updatePinElevations();
+    });
+
+    document.getElementById('labelsBtn').addEventListener('click', e => {
+      showAllLabels = !showAllLabels;
+      e.target.classList.toggle('active', showAllLabels);
+      e.target.setAttribute('aria-pressed', String(showAllLabels));
+      labelsDirty = true;
+      requestRender();
+    });
+
+    document.getElementById('ctxBtn').addEventListener('click', e => {
+      showContext = !showContext;
+      e.target.classList.toggle('active', showContext);
+      e.target.setAttribute('aria-pressed', String(showContext));
+      syncVisibility();
+      rebuildPins();
+    });
+
+    panosBtn.addEventListener('click', e => {
+      showPanos = !showPanos;
+      e.target.classList.toggle('active', showPanos);
+      e.target.setAttribute('aria-pressed', String(showPanos));
+      if (!showPanos) panoCard.classList.remove('visible');
+      syncVisibility();
+    });
+
+    document.getElementById('panoCloseBtn').addEventListener('click', () => {
+      panoCard.classList.remove('visible');
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && panoCard.classList.contains('visible')) {
+        panoCard.classList.remove('visible');
+      }
+    });
+
+    function setCameraView(isTop) {
+      isTopView = isTop;
+      const m3d = document.getElementById('mode3dBtn');
+      const mTop = document.getElementById('modeTopBtn');
+      m3d.classList.toggle('active', !isTop);
+      m3d.setAttribute('aria-pressed', String(!isTop));
+      mTop.classList.toggle('active', isTop);
+      mTop.setAttribute('aria-pressed', String(isTop));
+      if (isTop) {
+        camera.position.set(48, 152, 28.1);
+      } else {
+        camera.position.set(16, 86, 138);
+      }
+      controls.target.set(48, 10, 28);
+      controls.update();
+      labelsDirty = true;
+      requestRender();
+    }
+
+    document.getElementById('mode3dBtn').addEventListener('click', () => setCameraView(false));
+    document.getElementById('modeTopBtn').addEventListener('click', () => setCameraView(true));
+    document.getElementById('fitBtn').addEventListener('click', () => setCameraView(isTopView));
+
+    undoBtn.addEventListener('click', () => {
+      for (let i = facilities.length - 1; i >= 0; i--) {
+        if (!facilities[i].sample) {
+          const removed = facilities.splice(i, 1)[0];
+          if (selectedPinId === removed.id) selectedPinId = null;
+          saveUserPins();
+          cursorInfo.textContent = `Undid "${removed.name}"`;
+          rebuildPins();
+          return;
+        }
+      }
+    });
+
+    deletePinBtn.addEventListener('click', () => {
+      const idx = facilities.findIndex(f => f.id === selectedPinId && !f.sample);
+      if (idx === -1) return;
+      const removed = facilities.splice(idx, 1)[0];
+      selectedPinId = null;
+      saveUserPins();
+      cursorInfo.textContent = `Deleted "${removed.name}"`;
+      rebuildPins();
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      const hasUser = facilities.some(f => !f.sample);
+      if (!hasUser) return;
+      for (let i = facilities.length - 1; i >= 0; i--) {
+        if (!facilities[i].sample) facilities.splice(i, 1);
+      }
+      selectedPinId = null;
+      saveUserPins();
+      cursorInfo.textContent = 'Cleared added pins';
+      rebuildPins();
+    });
+
+    async function copyTextSafe(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {}
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    let copyTimer = null;
+    document.getElementById('copyAllBtn').addEventListener('click', async () => {
+      const ok = await copyTextSafe(jsonPreview.textContent);
+      const btn = document.getElementById('copyAllBtn');
+      clearTimeout(copyTimer);
+      if (ok) {
+        btn.textContent = 'Copied!';
+        cursorInfo.textContent = 'Copied T12 JSON to clipboard';
+        copyTimer = setTimeout(() => { btn.textContent = 'Copy T12 JSON'; }, 1500);
+      } else {
+        cursorInfo.textContent = 'Clipboard blocked by browser; select & copy from the JSON box below.';
+      }
+    });
+
+    controls.addEventListener('change', () => {
+      labelsDirty = true;
+      requestRender();
+      const topLike = controls.getPolarAngle() < 0.12;
+      if (topLike !== isTopView) {
+        isTopView = topLike;
+        const m3d = document.getElementById('mode3dBtn');
+        const mTop = document.getElementById('modeTopBtn');
+        m3d.classList.toggle('active', !topLike);
+        m3d.setAttribute('aria-pressed', String(!topLike));
+        mTop.classList.toggle('active', topLike);
+        mTop.setAttribute('aria-pressed', String(topLike));
+      }
+    });
+    darkSchemeQuery.addEventListener('change', () => {
+      syncSceneBackground();
+      requestRender();
+    });
+    reducedMotionQuery.addEventListener('change', () => {
+      controls.enableDamping = !reducedMotionQuery.matches;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      labelsDirty = true;
+      requestRender();
+    });
+
+    buildScene();
+    const tmpVec = new THREE.Vector3();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dampingActive = controls.update();
+      if (dampingActive || renderDirty) {
+        renderer.render(scene, camera);
+        renderDirty = false;
+      }
+
+      if (!labelsDirty) return;
+      labelsDirty = false;
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      labelItems.forEach(item => {
+        const visible = item.skyBlock
+          ? (floorFilter === 'ALL' || floorFilter.startsWith(item.skyBlock))
+          : item.alwaysShow
+            ? contextGroup.visible
+            : (showAllLabels && (item.isCtx ? contextGroup.visible : (floorFilter === 'ALL' || floorFilter === item.fk)));
+        if (!visible) {
+          item.div.style.display = 'none';
+          return;
+        }
+        tmpVec.copy(item.localPos);
+        if (!item.isCtx) tmpVec.y += floorElevation(item.fk);
+        tmpVec.project(camera);
+        if (tmpVec.z > 1) {
+          item.div.style.display = 'none';
+          return;
+        }
+        item.div.style.display = 'block';
+        const px = Math.round((tmpVec.x * 0.5 + 0.5) * w);
+        const py = Math.round((-tmpVec.y * 0.5 + 0.5) * h);
+        item.div.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%)`;
+      });
+    }
+    animate();
+  </script>
+</body>
+</html>
