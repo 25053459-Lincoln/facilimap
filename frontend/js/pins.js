@@ -78,11 +78,49 @@ export function getMarkerAccessibleName(facility) {
   return getCategoryPinMeta(facility?.icon_key).label;
 }
 
+export function formatStatusLabel(status) {
+  const normalized = String(status ?? 'operational').trim().toLowerCase();
+  if (normalized === 'maintenance') return 'Maintenance';
+  if (normalized === 'inactive') return 'Inactive';
+  if (normalized === 'closed') return 'Closed';
+  if (normalized === 'operational') return 'Operational';
+  return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : 'Operational';
+}
+
 export function getStatusBadgeClass(status) {
-  const normalized = String(status ?? 'Operational').trim().toLowerCase();
+  const normalized = String(status ?? 'operational').trim().toLowerCase();
   if (normalized === 'maintenance') return 'status-maintenance';
   if (normalized === 'closed' || normalized === 'inactive') return 'status-closed';
   return 'status-operational';
+}
+
+export function highlightKeywordHtml(text, query) {
+  const rawText = String(text ?? '');
+  const cleanQuery = String(query ?? '').replaceAll('\0', '').trim();
+  if (!cleanQuery || !rawText) {
+    return escapeHtml(rawText);
+  }
+
+  const lowerText = rawText.toLowerCase();
+  const lowerQuery = cleanQuery.toLowerCase();
+  let cursor = 0;
+  let result = '';
+
+  while (cursor < rawText.length) {
+    const matchIndex = lowerText.indexOf(lowerQuery, cursor);
+    if (matchIndex === -1) {
+      result += escapeHtml(rawText.slice(cursor));
+      break;
+    }
+    if (matchIndex > cursor) {
+      result += escapeHtml(rawText.slice(cursor, matchIndex));
+    }
+    const matchedSegment = rawText.slice(matchIndex, matchIndex + cleanQuery.length);
+    result += `<mark class="search-highlight">${escapeHtml(matchedSegment)}</mark>`;
+    cursor = matchIndex + cleanQuery.length;
+  }
+
+  return result;
 }
 
 export function createCategoryDivIcon(iconKey, { selected = false } = {}) {
@@ -110,8 +148,8 @@ export function createCategoryDivIcon(iconKey, { selected = false } = {}) {
 function buildPopupHtml(facility, meta) {
   const locationParts = [facility.building, facility.floor].filter(Boolean);
   const locationText = locationParts.length > 0 ? locationParts.join(' · ') : 'FCSIT Campus';
-  const statusText = facility.status || 'Operational';
-  const statusClass = getStatusBadgeClass(statusText);
+  const statusText = formatStatusLabel(facility.status);
+  const statusClass = getStatusBadgeClass(facility.status);
 
   return `
     <div class="facility-popup">
