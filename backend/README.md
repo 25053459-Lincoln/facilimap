@@ -23,10 +23,7 @@ Before starting, initialize the database using T13 from the repository root:
 node database/seed.cjs
 ```
 
-T13 is PR #12. Merge it before integrating this task. If it is still pending,
-its seed script can be run from its checkout against this checkout's absolute
-`database/facilimap.db` path. Do not copy T13 files into this PR.
-A custom `DB_PATH` must point at the same seeded file.
+T13 is integrated into `dev`. A custom `DB_PATH` must point at the same seeded file.
 
 Then start the API from `backend/`:
 
@@ -42,7 +39,7 @@ Open http://localhost:3000/api/health in a browser. Expected HTTP 200:
 ```
 
 Stop the server with Ctrl+C. Run `npm test` for automated checks.
-Tests use an automatically allocated local port and do not create a database.
+Tests use automatically allocated local ports and isolated test databases; they do not change your local project database.
 
 ## Environment settings
 
@@ -50,7 +47,10 @@ Tests use an automatically allocated local port and do not create a database.
 | --- | --- | --- |
 | `PORT` | `3000` | API listening port, 1–65535 |
 | `DB_PATH` | `../database/facilimap.db` | Existing seeded SQLite file, resolved relative to `backend/` |
-| `ADMIN_SECRET` | Empty | Reserved for later authentication; not used by the public health route |
+| `ADMIN_EMAIL` | Empty | Single configured administrator login email |
+| `ADMIN_USER_ID` | Empty | Existing SQLite USER with role `admin` |
+| `ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH` | Empty | Exactly one password source; see T25 below |
+| `JWT_SECRET` | Empty | Random private signing key, at least 32 bytes |
 | `CORS_ORIGIN` | `http://localhost:5173` | Exact allowed browser origin |
 
 `.env` is loaded from `backend/` even if started from another directory.
@@ -70,12 +70,11 @@ JSON parsing, health endpoint, JSON error responses and shutdown handling.
 The health endpoint reports API liveness only, not database readiness.
 
 T14 opens the existing SQLite database read-only using Node built-in SQLite.
-The five-table schema, indexes and T13 seed are in `database/`. Authentication
-and write endpoints remain separate tasks. API startup does not create or seed
+The five-table schema, indexes and T13 seed are in `database/`. T25 authentication
+is documented below; write endpoints remain separate tasks. API startup does not create or seed
 a database; it fails with setup guidance if the file/schema cannot be opened.
-Generate a private local `ADMIN_SECRET` before later authentication work, e.g.
-`node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
-Do not put that value in source control or send it in a review message.
+`ADMIN_SECRET` was an unused T04 placeholder and has been replaced by T25
+settings. Do not put credentials in source control or send them in review messages.
 
 Submit this task on a feature branch with a PR targeting `dev`; the team reviews
 and merges it according to the root README.
@@ -259,3 +258,167 @@ retain their existing contracts. Tests use isolated databases, not local data.
   reports, not unresolved issues. Use `icon_key` with the existing icon mapping.
 - This endpoint requires no login; submitting reports remains a separate,
   authenticated task. Keep report content and identities out of this public modal.
+
+## T25 — Admin JWT authentication and CORS
+
+The current USER schema stores IDs and roles, not passwords or emails. T25 uses
+one environment-configured administrator mapped to an **existing** admin USER.
+It does not create/promote accounts or change the schema. Public facilities,
+categories, details and health routes remain public. Report-user authentication
+is separate: allowing `X-Reporter-Token` in CORS does not validate that token.
+
+### Local setup (Windows CMD)
+
+From the project root:
+
+```bat
+node database/seed.cjs
+cd backend
+npm ci
+if not exist .env copy .env.example .env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+notepad .env
+```
+
+In `.env`, set your own `ADMIN_EMAIL`, `ADMIN_PASSWORD` (12+ characters), and paste
+the generated random value into `JWT_SECRET`. Set
+`ADMIN_USER_ID=seed-test-admin` for the local T13 seed. Keep
+`ADMIN_PASSWORD_HASH` empty when using `ADMIN_PASSWORD`. Quote your password in
+`.env`, especially if it contains `#`. Set `CORS_ORIGIN` to the actual frontend
+origin (e.g. `http://127.0.0.1:5500`, without a trailing slash). Save, then run:
+
+```bat
+npm test
+npm start
+```
+
+All auth settings blank permits public-only **development** use; admin requests
+return 503. Partial/invalid settings stop startup. `NODE_ENV=production` requires
+complete credentials. A configured ID that is missing or has role `user` also
+stops startup. Use an explicitly provisioned admin ID for a real deployment.
+Never commit `.env`, tokens, password hashes or database files. Use HTTPS when
+accessing the service outside local development.
+
+The password is salted and hashed once at startup with Node scrypt
+(N=32768, r=8, p=3, 32-byte key), then checked asynchronously with a constant-time
+comparison. Alternatively, an operator can generate a hash using exported
+`hashPassword()` in `src/password.js` and supply `ADMIN_PASSWORD_HASH` alone.
+Its format is `scrypt-v1:<16-byte salt hex>:<32-byte key hex>`; the fixed parameters
+are part of that version. Neither option stores plaintext passwords in SQLite.
+
+### API contract for T27
+
+| Request | Input | Success |
+| --- | --- | --- |
+| `POST /api/admin/login` | JSON `{ "email": "...", "password": "..." }` | 200 with token and user |
+| `GET /api/admin/me` | `Authorization: Bearer <access_token>` | 200 `{ "user": { "user_id": "...", "role": "admin" } }` |
+| `POST /api/admin/logout` | Same Authorization header | 204, no response body |
+
+Login response:
+
+```json
+{
+  "access_token": "<JWT>",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "user": { "user_id": "seed-test-admin", "role": "admin" }
+}
+```
+
+Email matching trims whitespace and ignores case; password matching is exact.
+Login accepts only the two JSON fields and no query parameters. Missing/invalid
+fields return 400, malformed JSON 400, bodies over 100 KB 413, and non-JSON bodies
+415. Wrong email/password share the same generic 401 response. Every admin
+response has `Cache-Control: no-store`.
+
+JWTs use HS256 only, issuer `facilimap`, audience `facilimap-admin`, subject set to
+the configured USER ID, and a unique session ID. Lifetime is one hour. All guarded
+requests require a currently active session and recheck the database admin role.
+Invalid/expired/revoked tokens return 401; a removed/demoted admin returns 403.
+Logout invalidates that token immediately; other sessions remain valid. A repeat
+logout with the revoked token returns 401, which the frontend can treat as already
+signed out. Never call `response.json()` on the 204 response.
+
+**Single-process Sprint 1 deployment:** active sessions and rate limits are held
+in memory. Restarting the API logs everyone out. Do not run multiple workers or
+instances without adding a shared session/rate-limit store. The server admits at
+most 100 active sessions; expired sessions are pruned. There are no refresh tokens.
+Store the bearer token in frontend memory and clear it on logout/401; a page
+reload can require login again. Do not put tokens in URLs or browser logs.
+
+### Rate limiting, CORS and shared errors
+
+Login allows 10 attempts per client IP per 15 minutes, including successful and
+malformed attempts. Additional attempts return 429 with `Retry-After` seconds and
+RateLimit headers. Public reads and authenticated logout are not login-limited.
+The app explicitly uses `trust proxy=false`: forwarded IP headers cannot bypass
+this limit. Behind a reverse proxy, clients will share the proxy's IP limit until
+the deployment's trusted proxy topology is explicitly configured. Do not simply
+set `trust proxy=true`.
+
+CORS permits only `CORS_ORIGIN`, with methods GET/POST/PUT/PATCH/DELETE/OPTIONS and
+headers `Content-Type`, `Authorization`, `X-Reporter-Token`. It exposes
+`Retry-After`; no cookies or credentialed CORS are used. A disallowed origin gets
+no CORS permission, not an authentication bypass. Direct HTTP clients must still
+pass the admin guard.
+
+All errors use the existing `{ "error": "message" }` envelope. `src/errors.js`
+exports `HttpError`, `notFound`, and `errorHandler` for T43. Expected errors may
+use `throw new HttpError(409, '...')`; unexpected exceptions return a generic 500
+without SQL details, stack traces, credentials or filesystem paths. Mount the
+error handler after routes. Express 5 forwards rejected async handlers to it.
+
+### T22 / T27 / T34 integration checklist
+
+- Add future admin routes in `createApp()` before `notFound` and `errorHandler`,
+  using `auth.requireAdmin`. The guard is also available as
+  `app.locals.requireAdmin`; separate routers can receive it as a dependency.
+- Obtain the acting user from `req.auth.userId`, never from request body or headers.
+  `req.auth` also contains `role` and `sessionId`.
+- T22/T34 use the same guard; T27 sends `Authorization: Bearer ...` on admin calls,
+  handles 400/401/403/429/503, and clears local login state after logout.
+- Keep frontend Origin consistent with `CORS_ORIGIN`. Display errors as plain text.
+- SQLite remains read-only for existing public APIs. T22 must explicitly provide
+  its write connection/transaction handling; T25 does not add write permissions.
+
+Example placement inside `createApp`, when implementing T34:
+
+```js
+app.get('/api/admin/reports', auth.requireAdmin, (req, res) => {
+  // Fetch permitted records using req.auth.userId; implement this in T34.
+});
+```
+
+### Manual smoke check
+
+With `npm start` running, open a **second** CMD window:
+
+```bat
+curl.exe -i http://localhost:3000/api/admin/me
+```
+
+Expect 401. To check a full login/logout without typing passwords in shell history,
+use the browser developer console on your allowed frontend origin:
+
+```js
+const api = 'http://localhost:3000/api';
+const login = await fetch(`${api}/admin/login`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email: prompt('Admin email'), password: prompt('Admin password') })
+});
+if (!login.ok) throw new Error((await login.json()).error);
+let session = await login.json();
+let headers = { Authorization: `Bearer ${session.access_token}` };
+console.log('me:', (await fetch(`${api}/admin/me`, { headers })).status); // 200
+console.log('logout:', (await fetch(`${api}/admin/logout`, { method: 'POST', headers })).status); // 204
+console.log('revoked:', (await fetch(`${api}/admin/me`, { headers })).status); // 401
+session = null;
+headers = null;
+```
+
+The temporary browser prompt displays the password; use it privately for local
+testing only. T27 should use a password input. Automated checks in
+`test/auth.test.js` cover password/hash configuration, valid/bad login, session
+revocation/expiry/restart, signed-token tampering, live role changes, shared errors,
+malformed-payload throttling, forwarded-IP spoofing and CORS preflight. Existing
+T14/T15/T21 tests must keep passing.

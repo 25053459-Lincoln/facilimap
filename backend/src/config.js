@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
+import { passwordHashPattern } from './password.js';
 
 export const backendDirectory = fileURLToPath(new URL('../', import.meta.url));
 
@@ -25,12 +26,37 @@ export function loadConfig(env = process.env) {
   const databasePath = env.DB_PATH ?? '../database/facilimap.db';
   if (!databasePath.trim()) throw new Error('DB_PATH must not be empty.');
 
+  const email = (env.ADMIN_EMAIL ?? '').trim().toLowerCase();
+  const password = env.ADMIN_PASSWORD ?? '';
+  const passwordHash = env.ADMIN_PASSWORD_HASH ?? '';
+  const jwtSecret = env.JWT_SECRET ?? '';
+  const userId = (env.ADMIN_USER_ID ?? '').trim();
+  let auth = null;
+  if (email || password || passwordHash || jwtSecret || userId || env.NODE_ENV === 'production') {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      throw new Error('ADMIN_EMAIL must be a valid email address.');
+    }
+    if (Boolean(password) === Boolean(passwordHash)) {
+      throw new Error('Set exactly one of ADMIN_PASSWORD or ADMIN_PASSWORD_HASH.');
+    }
+    if (password && (password.length < 12 || Buffer.byteLength(password) > 1024)) {
+      throw new Error('ADMIN_PASSWORD must be at least 12 characters and at most 1024 bytes.');
+    }
+    if (passwordHash && !passwordHashPattern.test(passwordHash)) {
+      throw new Error('ADMIN_PASSWORD_HASH must use the supported scrypt-v1 format.');
+    }
+    if (Buffer.byteLength(jwtSecret) < 32 || jwtSecret.trim() !== jwtSecret) {
+      throw new Error('JWT_SECRET must contain at least 32 bytes without surrounding whitespace.');
+    }
+    if (!userId) throw new Error('ADMIN_USER_ID must identify an existing admin USER.');
+    auth = Object.freeze({ email, password, passwordHash, jwtSecret, userId });
+  }
+
   return Object.freeze({
     port,
     corsOrigin,
     databasePath: path.resolve(backendDirectory, databasePath),
-    // Reserved for later authentication work. Never log or return this value.
-    adminSecret: env.ADMIN_SECRET ?? '',
+    auth,
   });
 }
 

@@ -6,7 +6,7 @@ import { createApp } from '../src/app.js';
 import { loadConfig, backendDirectory } from '../src/config.js';
 
 test('API bootstrap: liveness, CORS, 404 and JSON errors', async (t) => {
-  const config = loadConfig({ ADMIN_SECRET: 'test-only-secret' });
+  const config = loadConfig({});
   const server = createApp(config).listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => server.close(resolve)));
