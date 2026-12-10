@@ -104,3 +104,15 @@ export function verifyFacility(writeDatabase, id, userId) {
     return { ...facility, last_verified_by: userId };
   } catch (error) { writeDatabase.exec('ROLLBACK'); throw error; }
 }
+
+export function deactivateFacility(writeDatabase, id) {
+  writeDatabase.exec('BEGIN IMMEDIATE');
+  try {
+    const result = writeDatabase.prepare("UPDATE FACILITY SET status = 'inactive' WHERE facility_id = ?").run(id);
+    if (!result.changes) throw new HttpError(404, 'Facility not found');
+    const facility = getFacilityById(writeDatabase, id);
+    if (!facility) throw new Error('Inactive facility could not be read');
+    writeDatabase.exec('COMMIT');
+    return facility;
+  } catch (error) { writeDatabase.exec('ROLLBACK'); throw error; }
+}

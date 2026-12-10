@@ -542,3 +542,34 @@ detail fields; handle 400/401/403/404/503. For T28, attach the JWT, call POST
 never allow the client to choose it. T24 can update `status` through its own
 inactive route without touching verification metadata. Merge order for these
 stacked branches is T25 PR #20, T22 PR #21, then T23 into `dev`.
+
+## T24 — Soft-delete a facility
+
+`DELETE /api/admin/facilities/:id` requires the T25 admin Bearer token and a
+positive decimal facility ID without leading zeros. It sets only
+`FACILITY.status = 'inactive'`: the facility row, linked issue reports,
+`last_verified_at` and `last_verified_by` remain intact. A repeat DELETE is
+safe and returns the same current detail. On success the response is HTTP 200
+with the T21 facility detail JSON (`status: "inactive"`, including
+`report_count`) and `Cache-Control: no-store`. The route accepts no query
+parameters or request body.
+
+Errors use JSON `{ "error": "..." }`: 400 invalid ID, query or body; 401 no
+valid token; 403 admin role removed; 404 nonexistent facility; 503 missing
+write connection; generic 500 if SQLite fails. The transaction rolls back if
+the result cannot be read. The endpoint never runs a SQL DELETE, so existing
+`ISSUE_REPORT.facility_id` references remain valid.
+
+From the T24 branch, run `node database/seed.cjs` at the repository root,
+then `cd backend`, `npm ci`, `npm test`, and `npm start`. Configure your local
+T25 credentials in `backend/.env`, log in through `POST /api/admin/login`, and
+send DELETE with `Authorization: Bearer <access_token>`. Read
+`GET /api/facilities/<id>` afterwards to check `status: "inactive"` and the
+unchanged report count. Automated tests create temporary databases, so they
+do not edit your local seed file. T14's unfiltered list and T15's category
+counts still include inactive records; T27 should use the explicit
+`?status=operational` filter if its view must exclude them. Whether public
+views should hide inactive facilities by default is a separate product choice.
+
+This branch builds on T23. Merge the stacked PRs in order: T25 #20, T22 #21,
+T23 #22, then T24 into `dev` after review.

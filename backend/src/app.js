@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { createAdminAuth } from './auth.js';
-import { createFacility, parseNewFacility, updateFacility, verifyFacility } from './admin-facilities.js';
+import { createFacility, deactivateFacility, parseNewFacility, updateFacility, verifyFacility } from './admin-facilities.js';
 import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
 import { getFacilityById, listFacilities, parseFacilityFilters } from './facilities.js';
@@ -54,6 +54,13 @@ export function createApp(config, { database, writeDatabase } = {}) {
       throw new HttpError(400, 'Verification does not accept fields');
     }
     res.json(verifyFacility(writeDatabase, id, req.auth.userId));
+  });
+  app.delete('/api/admin/facilities/:id', auth.requireAdmin, (req, res) => {
+    const id = adminFacilityId(req);
+    if (req.headers['transfer-encoding'] || Number(req.headers['content-length']) > 0) {
+      throw new HttpError(400, 'This endpoint does not accept a request body');
+    }
+    res.json(deactivateFacility(writeDatabase, id));
   });
   app.use(express.json({ limit: '100kb' }));
 
