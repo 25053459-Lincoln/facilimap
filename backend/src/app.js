@@ -1,11 +1,12 @@
 import express from 'express';
 import cors from 'cors';
 import { createAdminAuth } from './auth.js';
-import { errorHandler, notFound } from './errors.js';
+import { createFacility, parseNewFacility } from './admin-facilities.js';
+import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
 import { getFacilityById, listFacilities, parseFacilityFilters } from './facilities.js';
 
-export function createApp(config, { database } = {}) {
+export function createApp(config, { database, writeDatabase } = {}) {
   const app = express();
   const auth = createAdminAuth(config, database);
   app.locals.requireAdmin = auth.requireAdmin;
@@ -22,6 +23,14 @@ export function createApp(config, { database } = {}) {
   }));
   // Login throttling runs before its JSON parser, including malformed attempts.
   app.use('/api/admin', auth.router);
+  app.post('/api/admin/facilities', auth.requireAdmin, express.json({ limit: '100kb' }), (req, res) => {
+    if (!writeDatabase || !database) throw new HttpError(503, 'Database unavailable');
+    if (!req.is('application/json')) throw new HttpError(415, 'Use application/json');
+    if (Object.keys(req.query).length) throw new HttpError(400, 'This endpoint does not accept query parameters');
+    const input = parseNewFacility(req.body);
+    const facility = createFacility(writeDatabase, input);
+    res.location(`/api/facilities/${facility.facility_id}`).status(201).json(facility);
+  });
   app.use(express.json({ limit: '100kb' }));
 
   // Liveness only: this route does not check database readiness.

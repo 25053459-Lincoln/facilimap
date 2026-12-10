@@ -422,3 +422,68 @@ testing only. T27 should use a password input. Automated checks in
 revocation/expiry/restart, signed-token tampering, live role changes, shared errors,
 malformed-payload throttling, forwarded-IP spoofing and CORS preflight. Existing
 T14/T15/T21 tests must keep passing.
+
+## T22 — POST /api/admin/facilities
+
+Creates a FACILITY through an authenticated admin session. T25 PR #20 must be
+merged before this feature branch is reviewed or merged. The normal server opens
+an additional SQLite write connection with foreign keys enabled while the
+existing public connection stays read-only. Startup refuses a missing or
+schema-less database; run T13 seed first. A failed insert/response lookup rolls
+back, so a 500 cannot leave a partially created facility.
+
+Send `Authorization: Bearer <access_token>` from T25 login and JSON:
+
+```json
+{
+  "category_id": 2,
+  "name": "New water dispenser",
+  "building": "Block C",
+  "floor": "Level 1",
+  "latitude": 3.125,
+  "longitude": 101.65,
+  "opening_hours": "08:00–18:00",
+  "status": "operational"
+}
+```
+
+`category_id` is a positive integer from `GET /api/categories`; the category
+must already exist. `name` (nonempty, up to 200 characters), numeric `latitude`
+(−90..90), numeric `longitude` (−180..180), and `status` (`operational`,
+`maintenance`, `inactive`) are required. `building`, `floor` and
+`opening_hours` are optional text up to 200 characters, stored as null if
+omitted, blank or explicitly null. Names and optional text are trimmed; control
+characters are rejected. No query parameters or extra JSON fields are allowed.
+The server allocates `facility_id`; the request cannot set `last_verified_at`.
+New facilities remain unverified until T23/T28 verification.
+
+HTTP 201 returns the full T21 detail object, including `category_name`,
+`icon_key`, `last_verified_at: null`, `report_count: 0` and a `Location` header
+`/api/facilities/<facility_id>`. Use that ID for T23 editing/verification and
+T27 selection. Public T14 list, T15 category counts and T21 detail reflect the
+new record immediately. The endpoint returns JSON `{ "error": "..." }` on
+failure: 400 invalid input or nonexistent category, 401 missing/invalid token,
+403 demoted admin, 413 oversized JSON, 415 non-JSON body, 503 missing writer,
+and generic 500 on unexpected database errors. Auth errors are checked before
+request body parsing. Do not retry a POST blindly after a network timeout;
+check the facility list first to avoid creating a duplicate.
+
+Local setup uses the **T22 branch** from the fork, which includes the still-open
+T25 changes. On Windows CMD, from the repository root:
+
+```bat
+node database/seed.cjs
+cd backend
+npm ci
+if not exist .env copy .env.example .env
+npm test
+npm start
+```
+
+Set your own local T25 admin values in `.env` before starting (see T25 section
+above). `ADMIN_USER_ID=seed-test-admin` matches the seeded test admin. In the
+T27 frontend, send the JWT via Authorization, display server validation errors
+as text and use the returned `facility_id` rather than a guessed ID. For T23,
+reuse the same `auth.requireAdmin` guard and writer; its edit and verification
+rules are a separate task. T22 does not create its own category or assert an
+unverified facility has been visited in person.
