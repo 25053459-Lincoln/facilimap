@@ -24,7 +24,8 @@ CREATE TABLE FACILITY (
     longitude REAL NOT NULL CHECK (typeof(longitude) IN ('real', 'integer') AND longitude BETWEEN -180 AND 180),
     opening_hours TEXT,
     status TEXT NOT NULL CHECK (status IN ('operational', 'maintenance', 'inactive')),
-    last_verified_at TEXT
+    last_verified_at TEXT,
+    last_verified_by TEXT REFERENCES "USER"(user_id) ON DELETE RESTRICT ON UPDATE RESTRICT
 );
 
 CREATE TABLE ISSUE_REPORT (

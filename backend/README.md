@@ -487,3 +487,58 @@ as text and use the returned `facility_id` rather than a guessed ID. For T23,
 reuse the same `auth.requireAdmin` guard and writer; its edit and verification
 rules are a separate task. T22 does not create its own category or assert an
 unverified facility has been visited in person.
+
+## T23 — Edit and verify facilities
+
+Requires the T25 admin login and the T22 writable database. Both routes use
+`Authorization: Bearer <access_token>`, have `Cache-Control: no-store` and reject
+query parameters. The path ID is the positive decimal `facility_id` from T14/T22;
+no leading zeros. Missing facilities return 404.
+
+`PUT /api/admin/facilities/:id` is a **full replacement of editable fields**.
+Send JSON with the same required/optional fields and validation as T22 POST.
+Omitted optional `building`, `floor` and `opening_hours` are cleared to null.
+`facility_id`, `last_verified_at`, `last_verified_by` and other extra fields are
+rejected (400); ordinary editing never changes either verification field.
+Success returns 200 with the current T21 public detail object.
+
+`POST /api/admin/facilities/:id/verify` records the server's current UTC time
+in `last_verified_at` and the authenticated JWT subject in `last_verified_by`.
+Send no body or an empty JSON object `{}`. Client-supplied identity/timestamp and
+all other fields are rejected (400). Success returns 200 with the public T21
+detail fields **plus** `last_verified_by`, for the admin interface only. The
+public list/detail continue to expose the timestamp without the verifier ID.
+Repeating the action records the new time and current actor; this endpoint
+should be called only after the administrator has actually verified the facility.
+Provisional seed coordinates remain provisional until checked on site.
+
+Both writes use a transaction: invalid category returns 400, authentication
+failures 401/403, malformed/oversized/non-JSON PUT bodies 400/413/415, missing
+writer 503, and unexpected database errors a generic JSON 500. The write is
+rolled back if the detail response cannot be constructed. Use T25's live token
+and do not accept an actor from the request body.
+
+### Existing database upgrade and local verification
+
+Fresh T13 databases have the nullable `FACILITY.last_verified_by` foreign key to
+`USER.user_id`. When the T23 server first opens an older T13 database, it adds
+that column inside a transaction. Existing rows and `last_verified_at` values
+stay intact; their unknown verifier is null. Make a backup before first startup
+if local edits matter. This is an additive database migration, with the original
+five tables and Node/Express/SQLite stack unchanged.
+
+From the T23 branch, run `node database/seed.cjs` at the repository root, then
+`cd backend`, `npm ci`, `npm test`, and `npm start`. Configure the local T25
+credentials in `backend/.env` as described above. `node --test database/test/*.test.cjs`
+at the root checks database constraints. Test the login with T25, then issue a
+PUT using a complete JSON facility object and call verify with the token. Read
+`/api/facilities/<id>` to check the new details/time. The automated tests use
+temporary databases and exercise an older-schema migration; they do not change
+your normal local database.
+
+For T27, send the complete edit form to PUT and use returned `facility_id` and
+detail fields; handle 400/401/403/404/503. For T28, attach the JWT, call POST
+`/verify` only on a deliberate “Verify Now” action, show the returned time and
+never allow the client to choose it. T24 can update `status` through its own
+inactive route without touching verification metadata. Merge order for these
+stacked branches is T25 PR #20, T22 PR #21, then T23 into `dev`.

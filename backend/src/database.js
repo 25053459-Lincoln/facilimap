@@ -24,6 +24,18 @@ export function openWriteDatabase(filename) {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
     db.prepare('SELECT facility_id FROM FACILITY LIMIT 0').all();
     db.prepare('SELECT category_id FROM CATEGORY LIMIT 0').all();
+    // Older T13 databases predate verifier tracking. Add only the nullable
+    // column; preserve every existing row and timestamp.
+    const columns = db.prepare('PRAGMA table_info(FACILITY)').all().map(row => row.name);
+    if (!columns.includes('last_verified_by')) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        db.exec('ALTER TABLE FACILITY ADD COLUMN last_verified_by TEXT REFERENCES "USER"(user_id) ON DELETE RESTRICT ON UPDATE RESTRICT');
+        if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Foreign-key check failed');
+        db.exec('COMMIT');
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+    }
+    db.prepare('SELECT last_verified_by FROM FACILITY LIMIT 0').all();
     return db;
   } catch (error) {
     db.close();

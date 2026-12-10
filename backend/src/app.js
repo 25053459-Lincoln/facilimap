@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { createAdminAuth } from './auth.js';
-import { createFacility, parseNewFacility } from './admin-facilities.js';
+import { createFacility, parseNewFacility, updateFacility, verifyFacility } from './admin-facilities.js';
 import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
 import { getFacilityById, listFacilities, parseFacilityFilters } from './facilities.js';
@@ -30,6 +30,30 @@ export function createApp(config, { database, writeDatabase } = {}) {
     const input = parseNewFacility(req.body);
     const facility = createFacility(writeDatabase, input);
     res.location(`/api/facilities/${facility.facility_id}`).status(201).json(facility);
+  });
+  function adminFacilityId(req) {
+    const id = Number(req.params.id);
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
+      throw new HttpError(400, 'id must be a positive safe integer without leading zeros.');
+    }
+    if (Object.keys(req.query).length) throw new HttpError(400, 'This endpoint does not accept query parameters');
+    if (!writeDatabase || !database) throw new HttpError(503, 'Database unavailable');
+    return id;
+  }
+  app.put('/api/admin/facilities/:id', auth.requireAdmin, express.json({ limit: '100kb' }), (req, res) => {
+    const id = adminFacilityId(req);
+    if (!req.is('application/json')) throw new HttpError(415, 'Use application/json');
+    res.json(updateFacility(writeDatabase, id, parseNewFacility(req.body)));
+  });
+  app.post('/api/admin/facilities/:id/verify', auth.requireAdmin, express.json({ limit: '100kb' }), (req, res) => {
+    const id = adminFacilityId(req);
+    const hasBody = Boolean(req.headers['transfer-encoding']) || Number(req.headers['content-length']) > 0;
+    if (hasBody && !req.is('application/json')) throw new HttpError(415, 'Use application/json');
+    if (req.body !== undefined && (!req.body || typeof req.body !== 'object' ||
+        Array.isArray(req.body) || Object.keys(req.body).length)) {
+      throw new HttpError(400, 'Verification does not accept fields');
+    }
+    res.json(verifyFacility(writeDatabase, id, req.auth.userId));
   });
   app.use(express.json({ limit: '100kb' }));
 

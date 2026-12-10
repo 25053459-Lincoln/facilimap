@@ -159,6 +159,15 @@ Some coordinates are provisional floor-plan estimates. `operational` is the
 team's baseline seed value, not evidence of an inspection. `last_verified_at`
 is NULL on every new facility; unknown opening hours remain NULL.
 
+## T23 — Facility verification actor
+
+New databases include nullable `FACILITY.last_verified_by` referencing `USER`.
+The T23 API populates it from the authenticated admin JWT when recording
+`last_verified_at`; regular facility edits do not change either value. Older
+populated T13 databases gain the column in a transaction when the T23 API opens
+its write connection, keeping existing rows and timestamps. Previously recorded
+timestamps may have no known actor. The seed does not assert verification.
+
 T14 can JOIN `FACILITY.category_id = CATEGORY.category_id` to expose category
 name/icon_key along with facility fields. T15 can read `CATEGORY` directly.
 Use the merged lowercase facility statuses (`operational`, `maintenance`,

@@ -68,3 +68,39 @@ export function createFacility(writeDatabase, input) {
     throw error;
   }
 }
+
+// PUT replaces all editable fields. Verification data is deliberately absent
+// from both this projection and parseNewFacility's accepted input fields.
+export function updateFacility(writeDatabase, id, input) {
+  writeDatabase.exec('BEGIN IMMEDIATE');
+  try {
+    if (!writeDatabase.prepare('SELECT 1 FROM FACILITY WHERE facility_id = ?').get(id)) {
+      throw new HttpError(404, 'Facility not found');
+    }
+    if (!writeDatabase.prepare('SELECT 1 FROM CATEGORY WHERE category_id = ?').get(input.categoryId)) {
+      throw new HttpError(400, 'category_id does not exist');
+    }
+    writeDatabase.prepare(`UPDATE FACILITY SET category_id = ?, name = ?, building = ?,
+      floor = ?, latitude = ?, longitude = ?, opening_hours = ?, status = ?
+      WHERE facility_id = ?`).run(input.categoryId, input.name, input.building,
+      input.floor, input.latitude, input.longitude, input.openingHours, input.status, id);
+    const facility = getFacilityById(writeDatabase, id);
+    if (!facility) throw new Error('Updated facility could not be read');
+    writeDatabase.exec('COMMIT');
+    return facility;
+  } catch (error) { writeDatabase.exec('ROLLBACK'); throw error; }
+}
+
+export function verifyFacility(writeDatabase, id, userId) {
+  writeDatabase.exec('BEGIN IMMEDIATE');
+  try {
+    const result = writeDatabase.prepare(`UPDATE FACILITY
+      SET last_verified_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+          last_verified_by = ? WHERE facility_id = ?`).run(userId, id);
+    if (!result.changes) throw new HttpError(404, 'Facility not found');
+    const facility = getFacilityById(writeDatabase, id);
+    if (!facility) throw new Error('Verified facility could not be read');
+    writeDatabase.exec('COMMIT');
+    return { ...facility, last_verified_by: userId };
+  } catch (error) { writeDatabase.exec('ROLLBACK'); throw error; }
+}
