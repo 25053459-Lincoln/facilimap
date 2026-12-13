@@ -71,6 +71,16 @@ Commit `97e335f5489a02d1c1aad071669981e2f875f8b2`, local Chromium, real API, dis
 | E2E-13 | Pass | Report Facility Issue in 3D switched to 2D and showed the pin-placement prompt. |
 | Server-side reporting | Blocked | The current `dev` app has no report submission route, and the T54 report schema and T35 review flow are still pending. |
 
+### December 13 admin browser follow-up
+
+Same `dev` commit, tested with a fresh disposable SQLite database and a local admin account. The follow-up uses a synthetic dispenser, facility 1015.
+
+| Case | Result | Evidence |
+| --- | --- | --- |
+| E2E-08 | Pass | Created a Water Dispenser in Maintenance status with Block A, Level 1, coordinates `3.12821, 101.65048`, and hours `08:00 - 18:00`. After reload, the admin list contained exactly one matching record. The public map detail showed the same ID, fields, and status. |
+| E2E-09 | Pass | Saved Block B, Level 2, and hours `09:00 - 17:00`. The admin list after reload and the public detail showed the updated values. Facility ID 1015, coordinates, category, and Maintenance status were retained. |
+| E2E-10 | Blocked in browser | The admin row offered Edit and Deactivate, and the edit dialog offered Save Changes. Neither offered a Verify Now control. The standard local admin verification API set `last_verified_at` from null to `2026-12-13T04:53:34.837Z`. After reload, both the admin list and signed-out public detail showed `2026-12-13 04:53 UTC`. Re-run the button flow after the UI action is available. |
+
 ## T46 run notes
 
 Record Pass, Fail, or Blocked for each case. For Fail or Blocked, include the actual result, reproduction steps or missing prerequisite, and evidence. Link GitHub Issues for confirmed bugs and include elapsed seconds for E2E-02.
