@@ -207,6 +207,10 @@ export function buildAdminFacilityItemUrl(baseUrl, facilityId) {
   return `${normalizeBaseUrl(baseUrl)}/admin/facilities/${idText}`;
 }
 
+export function buildAdminFacilityVerifyUrl(baseUrl, facilityId) {
+  return `${buildAdminFacilityItemUrl(baseUrl, facilityId)}/verify`;
+}
+
 function validateCoordinates(latValue, lngValue) {
   const lat = Number(latValue);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
@@ -369,6 +373,22 @@ export async function softDeleteAdminFacility({ baseUrl, token, facilityId, sign
   });
 
   return payload ?? { facility_id: Number(validateFacilityId(facilityId)), status: 'inactive' };
+}
+
+export async function verifyAdminFacility({ baseUrl, token, facilityId, signal } = {}) {
+  const payload = await requestJson(buildAdminFacilityVerifyUrl(baseUrl, facilityId), {
+    method: 'POST',
+    token,
+    body: {},
+    signal,
+    fallbackMessage: 'Failed to verify facility',
+  });
+
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('Unexpected response format from POST /api/admin/facilities/:id/verify');
+  }
+
+  return payload;
 }
 
 // ============================================================================

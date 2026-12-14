@@ -11,6 +11,7 @@ import {
   logoutAdmin,
   softDeleteAdminFacility,
   updateAdminFacility,
+  verifyAdminFacility,
 } from './api.js';
 import { formatVerificationTimestamp } from './detailModal.js';
 import {
@@ -374,6 +375,27 @@ export function createAdminDashboard({
     setBanner(els.loginError, '');
   }
 
+  function renderEditVerificationState(facility, { justVerified = false } = {}) {
+    const verified = formatVerificationTimestamp(facility?.last_verified_at);
+    if (els.facilityVerifyBox) {
+      els.facilityVerifyBox.className = `admin-verify-box ${
+        verified.isVerified ? 'is-verified' : 'is-unverified'
+      }`;
+    }
+    if (els.facilityVerifiedStatus) {
+      const byText =
+        verified.isVerified && facility?.last_verified_by
+          ? ` · by ${facility.last_verified_by}`
+          : '';
+      els.facilityVerifiedStatus.textContent = `${verified.text}${byText}`;
+    }
+    if (els.facilityVerifyHint) {
+      els.facilityVerifyHint.textContent = justVerified
+        ? 'Verified just now — server timestamp saved.'
+        : 'Stamps server UTC time only when you click Verify Now.';
+    }
+  }
+
   function openFacilityModal(mode, facility = null) {
     if (!els.facilityModal) return;
     syncCategoryOptions();
@@ -389,6 +411,17 @@ export function createAdminDashboard({
     }
     if (els.facilitySubmitBtn) {
       els.facilitySubmitBtn.textContent = isEdit ? 'Save Changes' : 'Create Facility';
+    }
+    if (els.facilityVerifyBox) {
+      els.facilityVerifyBox.hidden = !isEdit;
+    }
+    renderEditVerificationState(isEdit ? facility : null);
+    if (els.facilityVerifyBtn) {
+      const isOfflinePreview = adminState.dataSource !== 'api';
+      els.facilityVerifyBtn.disabled = !isEdit || isOfflinePreview;
+      els.facilityVerifyBtn.title = isOfflinePreview
+        ? 'Verification requires the live backend API'
+        : '';
     }
 
     if (els.fieldCategoryId) {
@@ -590,6 +623,7 @@ export function createAdminDashboard({
 
     adminState.isSubmitting = true;
     if (els.facilitySubmitBtn) els.facilitySubmitBtn.disabled = true;
+    if (els.facilityVerifyBtn) els.facilityVerifyBtn.disabled = true;
     setBanner(els.facilityError, '');
 
     try {
@@ -629,6 +663,74 @@ export function createAdminDashboard({
     } finally {
       adminState.isSubmitting = false;
       if (els.facilitySubmitBtn) els.facilitySubmitBtn.disabled = false;
+      if (els.facilityVerifyBtn) {
+        els.facilityVerifyBtn.disabled =
+          adminState.editingFacilityId == null || adminState.dataSource !== 'api';
+      }
+    }
+  }
+
+  async function handleVerifyFacility() {
+    const editingId = adminState.editingFacilityId;
+    if (editingId == null || adminState.isSubmitting) return;
+
+    if (!adminState.session?.accessToken) {
+      handleUnauthorized();
+      return;
+    }
+
+    if (adminState.dataSource !== 'api') {
+      setBanner(els.facilityError, 'Verification requires the live backend API.', 'warning');
+      return;
+    }
+
+    adminState.isSubmitting = true;
+    const originalVerifyLabel = els.facilityVerifyBtn?.textContent;
+    if (els.facilityVerifyBtn) {
+      els.facilityVerifyBtn.disabled = true;
+      els.facilityVerifyBtn.textContent = 'Verifying...';
+    }
+    if (els.facilitySubmitBtn) els.facilitySubmitBtn.disabled = true;
+    setBanner(els.facilityError, '');
+
+    try {
+      const verified = await verifyAdminFacility({
+        baseUrl: apiBaseUrl,
+        token: adminState.session.accessToken,
+        facilityId: editingId,
+      });
+
+      adminState.facilities = adminState.facilities.map((item) =>
+        String(item.facility_id) === String(editingId)
+          ? { ...item, ...verified }
+          : item
+      );
+      renderEditVerificationState(verified, { justVerified: true });
+      renderTable();
+
+      const formatted = formatVerificationTimestamp(verified.last_verified_at);
+      setBanner(
+        els.feedbackBanner,
+        `Verified facility #${verified.facility_id ?? editingId} (${verified.name ?? ''}) at ${formatted.text}.`,
+        'success'
+      );
+
+      await loadFacilities();
+      await onFacilitiesMutated?.();
+    } catch (error) {
+      if (error?.status === 401 || error?.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      setBanner(els.facilityError, error?.message || 'Unable to verify facility.', 'error');
+    } finally {
+      adminState.isSubmitting = false;
+      if (els.facilitySubmitBtn) els.facilitySubmitBtn.disabled = false;
+      if (els.facilityVerifyBtn) {
+        els.facilityVerifyBtn.textContent = originalVerifyLabel || '✓ Verify Now';
+        els.facilityVerifyBtn.disabled =
+          adminState.editingFacilityId == null || adminState.dataSource !== 'api';
+      }
     }
   }
 
@@ -700,6 +802,7 @@ export function createAdminDashboard({
   els.facilityCloseBtn?.addEventListener?.('click', () => closeFacilityModal());
   els.facilityCancelBtn?.addEventListener?.('click', () => closeFacilityModal());
   els.facilityForm?.addEventListener?.('submit', handleFacilitySubmit);
+  els.facilityVerifyBtn?.addEventListener?.('click', handleVerifyFacility);
   bindModalBackdropClose(els.facilityModal, closeFacilityModal);
 
   els.deleteCloseBtn?.addEventListener?.('click', () => closeDeleteModal());
@@ -758,6 +861,7 @@ export function createAdminDashboard({
     logout: handleLogout,
     handleLoginSubmit,
     handleFacilitySubmit,
+    handleVerifyFacility,
     handleDeleteConfirm,
     setActiveTab,
     isAuthenticated,
