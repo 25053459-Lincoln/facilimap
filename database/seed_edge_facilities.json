@@ -1,0 +1,57 @@
+[
+  {
+    "id": "t29-unverified",
+    "name": "[T29] Unverified Test Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block A",
+    "floor": "Level 1",
+    "latitude": 3.12819,
+    "longitude": 101.65051,
+    "opening_hours": "08:00–18:00",
+    "status": "operational"
+  },
+  {
+    "id": "t29-maintenance",
+    "name": "[T29] Maintenance Test Water Dispenser",
+    "category": "water_dispenser",
+    "building": "Block B",
+    "floor": "Level 2",
+    "latitude": 3.12846,
+    "longitude": 101.65018,
+    "opening_hours": "08:00–18:00",
+    "status": "maintenance"
+  },
+  {
+    "id": "t29-inactive",
+    "name": "[T29] Inactive Test Toilet",
+    "category": "toilet",
+    "building": "Block A",
+    "floor": "Level 3",
+    "latitude": 3.12851,
+    "longitude": 101.65066,
+    "opening_hours": "07:00–22:00",
+    "status": "inactive"
+  },
+  {
+    "id": "t29-minimal",
+    "name": "[T29] Minimal Test Parking",
+    "category": "motorcycle_parking",
+    "building": null,
+    "floor": null,
+    "latitude": 3.12872,
+    "longitude": 101.65045,
+    "opening_hours": null,
+    "status": "operational"
+  },
+  {
+    "id": "t29-report-target",
+    "name": "[T29] Report Target Test Toilet",
+    "category": "toilet",
+    "building": "Block B",
+    "floor": "Ground",
+    "latitude": 3.12838,
+    "longitude": 101.65015,
+    "opening_hours": "24 Hours",
+    "status": "operational"
+  }
+]

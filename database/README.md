@@ -177,3 +177,26 @@ seeded. T14/T15 HTTP endpoints are separate tasks and are not implemented here.
 Quick check after running: 3 categories, 14 facilities and 2 test identities in
 a fresh database; second run inserts zero records; `PRAGMA foreign_key_check`
 returns no rows and `PRAGMA integrity_check` returns `ok`.
+
+## T29 — 5 Edge-State Test Records
+
+To load the 5 `FACILITY`-only edge-state fixtures (`9001`–`9005` from
+`seed_edge_facilities.json`) alongside the 14 baseline T12 facilities without
+altering the default 14-record baseline tests:
+
+```sh
+node database/seed.cjs --edge
+```
+
+Or against a disposable database:
+
+```sh
+node database/seed.cjs --edge ./database/local-edge.db
+```
+
+The 5 edge fixtures cover:
+1. `9001` (`t29-unverified`): Operational, unverified (`last_verified_at = NULL`).
+2. `9002` (`t29-maintenance`): `status = 'maintenance'`.
+3. `9003` (`t29-inactive`): `status = 'inactive'`.
+4. `9004` (`t29-minimal`): Nullable fields (`building`, `floor`, `opening_hours`) all `NULL`.
+5. `9005` (`t29-report-target`): Clean operational target for future issue reporting (`ISSUE_REPORT` remains empty).
