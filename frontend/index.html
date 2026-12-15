@@ -719,6 +719,17 @@
               <input id="admin-field-hours" class="admin-input" type="text" maxlength="200" placeholder="e.g. 07:00 – 22:00" />
             </div>
           </div>
+
+          <div id="admin-facility-verify-box" class="admin-verify-box is-unverified" hidden>
+            <div class="admin-verify-info">
+              <span class="admin-verify-label">On-Site Verification (<code>last_verified_at</code>)</span>
+              <span id="admin-facility-verified-status" class="admin-verify-status">Not yet verified</span>
+              <span id="admin-facility-verify-hint" class="admin-verify-hint">Stamps server UTC time only when you click Verify Now.</span>
+            </div>
+            <button id="admin-facility-verify-btn" class="btn btn-verify" type="button">
+              &#10003; Verify Now
+            </button>
+          </div>
         </div>
         <div class="modal-footer">
           <button id="admin-facility-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>

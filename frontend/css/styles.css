@@ -1567,6 +1567,16 @@ a:focus-visible {
     grid-template-columns: 1fr;
   }
 
+  .admin-verify-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .admin-verify-box .btn-verify {
+    width: 100%;
+    min-height: 44px;
+  }
+
   .admin-table thead {
     display: none;
   }
@@ -2013,6 +2023,74 @@ a:focus-visible {
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--ink-secondary);
+}
+
+.admin-verify-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-verify-box[hidden] {
+  display: none;
+}
+
+.admin-verify-box.is-verified {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+
+.admin-verify-box.is-unverified {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.admin-verify-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-verify-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.admin-verify-status {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.admin-verify-hint {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+.btn-verify {
+  background: #047857;
+  border-color: #065f46;
+  color: #ffffff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-verify:hover:not(:disabled) {
+  background: #065f46;
+}
+
+.btn-verify:disabled {
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--ink-muted);
+  cursor: not-allowed;
 }
 
 .admin-delete-copy {
