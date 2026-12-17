@@ -290,15 +290,30 @@ export function createAdminDashboard({
 
   function renderTable() {
     if (!els.tableBody) return;
+    if (els.tableLoading) els.tableLoading.hidden = !adminState.isLoading;
+
     const rows = filterAdminFacilities(adminState.facilities, adminState.filters);
+    const hasFilters =
+      Boolean(String(adminState.filters.q ?? '').trim()) ||
+      adminState.filters.category !== 'all' ||
+      adminState.filters.status !== 'all';
 
     if (rows.length === 0) {
       els.tableBody.innerHTML = '';
-      if (els.tableEmpty) els.tableEmpty.hidden = false;
+      if (els.tableEmpty) els.tableEmpty.hidden = adminState.isLoading;
+      if (els.tableEmptyText) {
+        els.tableEmptyText.textContent = hasFilters
+          ? 'No facilities match the active search or filters.'
+          : 'No facilities recorded yet.';
+      }
+      if (els.resetFiltersBtn) {
+        els.resetFiltersBtn.hidden = !hasFilters || adminState.isLoading;
+      }
       return;
     }
 
     if (els.tableEmpty) els.tableEmpty.hidden = true;
+    if (els.resetFiltersBtn) els.resetFiltersBtn.hidden = true;
 
     els.tableBody.innerHTML = rows
       .map((item) => {
@@ -489,6 +504,12 @@ export function createAdminDashboard({
 
   async function loadFacilities() {
     adminState.isLoading = true;
+    if (els.tableLoading) els.tableLoading.hidden = false;
+    if (els.tableEmpty) els.tableEmpty.hidden = true;
+    if (els.refreshBtn) {
+      els.refreshBtn.disabled = true;
+      els.refreshBtn.textContent = 'Refreshing...';
+    }
     try {
       const records = await fetchFacilities({ baseUrl: apiBaseUrl });
       adminState.facilities = records;
@@ -504,6 +525,11 @@ export function createAdminDashboard({
       );
     } finally {
       adminState.isLoading = false;
+      if (els.tableLoading) els.tableLoading.hidden = true;
+      if (els.refreshBtn) {
+        els.refreshBtn.disabled = false;
+        els.refreshBtn.textContent = 'Refresh';
+      }
       renderAll();
     }
   }
@@ -822,6 +848,16 @@ export function createAdminDashboard({
 
   els.filterStatus?.addEventListener?.('change', (event) => {
     adminState.filters.status = event.target?.value || 'all';
+    renderTable();
+  });
+
+  els.resetFiltersBtn?.addEventListener?.('click', () => {
+    adminState.filters.q = '';
+    adminState.filters.category = 'all';
+    adminState.filters.status = 'all';
+    if (els.searchInput) els.searchInput.value = '';
+    if (els.filterCategory) els.filterCategory.value = 'all';
+    if (els.filterStatus) els.filterStatus.value = 'all';
     renderTable();
   });
 
