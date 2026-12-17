@@ -5,6 +5,7 @@ import { createFacility, deactivateFacility, parseNewFacility, updateFacility, v
 import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
 import { getFacilityById, listFacilities, parseFacilityFilters } from './facilities.js';
+import { isReportOwner, readReportPhoto } from './report-media.js';
 
 export function createApp(config, { database, writeDatabase } = {}) {
   const app = express();
@@ -63,6 +64,29 @@ export function createApp(config, { database, writeDatabase } = {}) {
     res.json(deactivateFacility(writeDatabase, id));
   });
   app.use(express.json({ limit: '100kb' }));
+
+  app.get('/api/reports/:id/photo', (req, res, next) => {
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    if (req.get('Authorization')) return auth.requireAdmin(req, res, next);
+    next();
+  }, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id) || Object.keys(req.query).length) {
+      throw new HttpError(400, 'Use a positive report ID without query parameters');
+    }
+    if (!database) throw new HttpError(503, 'Database unavailable');
+    // T54 adds this column. Fail closed until its SQL migration is integrated.
+    const columns = database.prepare('PRAGMA table_info(ISSUE_REPORT)').all();
+    if (!columns.some(column => column.name === 'reporter_token_hash')) {
+      throw new HttpError(503, 'Report media unavailable until T54 migration');
+    }
+    const report = database.prepare('SELECT reporter_token_hash, photo_ref FROM ISSUE_REPORT WHERE report_id = ?').get(id);
+    if (!report?.photo_ref || (!req.auth && !isReportOwner(report.reporter_token_hash, req.get('X-Reporter-Token')))) {
+      throw new HttpError(404, 'Photo not found');
+    }
+    const photo = await readReportPhoto(report.photo_ref, config.photoDirectory);
+    res.type(photo.mimeType).send(photo.bytes);
+  });
 
   // Liveness only: this route does not check database readiness.
   app.get('/api/health', (_req, res) => {

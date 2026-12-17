@@ -573,3 +573,42 @@ views should hide inactive facilities by default is a separate product choice.
 
 This branch builds on T23. Merge the stacked PRs in order: T25 #20, T22 #21,
 T23 #22, then T24 into `dev` after review.
+
+## T31 — Report photo processing and private media
+
+T31 prepares the multipart photo handler for T32's `POST /api/reports` and
+exposes `GET /api/reports/:id/photo`. The accompanying T54 migration adds
+`ISSUE_REPORT.reporter_token_hash`, which must contain the lowercase hex SHA-256
+hash of the T36 UUID v4 reporter token. Run the T54 migration before starting
+the API with a pre-existing database. If an old table is used, photo reads fail
+closed with 503.
+
+T32 can call `parseReportMultipart(req, { directory: config.photoDirectory })`
+for `multipart/form-data`; it returns `{ fields, photo }`, where `photo` is null
+or `{ photoRef, mimeType, size }`. For JSON reports without a photo, T32 uses
+its normal JSON parser. `storeReportPhoto` accepts only JPEG/PNG bytes with a
+matching declared MIME type. The incoming file may be at most 5 MiB; the
+decoded image is re-encoded with no EXIF or other source metadata. Encoded
+output is also limited to 5 MiB. Invalid/spoofed/undecodable images return
+415; oversize input/output returns 413. Temporary files are removed on failure.
+T32 must call `removeReportPhoto(photo.photoRef, config.photoDirectory)` if its
+report validation/INSERT/transaction fails after multipart parsing, and store
+only `photo.photoRef` in `ISSUE_REPORT.photo_ref`. The directory defaults to
+`../private-uploads`, outside the frontend and ignored by git; use persistent,
+non-public storage in deployment. Never expose it via static middleware.
+
+For private reads, the requester supplies either `X-Reporter-Token: <the same
+UUID v4 token used to submit the report>` or `Authorization: Bearer <admin JWT>`.
+The former is hashed and compared to the stored owner hash; the latter uses
+T25's live admin session and current role check. A different reporter, absent
+photo, unknown ID, or missing file yields 404. Invalid admin JWTs yield 401;
+removed admin roles yield 403. Success streams JPEG/PNG with
+`Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+Clients should fetch this endpoint as a Blob with the relevant header, then
+revoke the object URL after displaying it (T38/T39). Do not put a token in a
+URL or a public `<img src>`.
+
+Run `npm ci && npm test` inside `backend/`, and
+`node --test database/test/*.test.cjs` from
+the repository root. Automated media tests use temporary databases and photo
+directories. T31 adds no report creation endpoint; T32 integrates this handler.

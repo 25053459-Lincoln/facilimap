@@ -31,7 +31,7 @@ export function createAdminAuth(config, database, { now = Date.now } = {}) {
 
   // Reuse for every T22/T27/T34 admin route. Never trust a client-supplied role/user ID.
   function requireAdmin(req, res, next) {
-    res.set('Cache-Control', 'no-store');
+    if (!res.getHeader('Cache-Control')) res.set('Cache-Control', 'no-store');
     try {
       available();
       pruneSessions();

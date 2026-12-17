@@ -25,6 +25,14 @@ export function loadConfig(env = process.env) {
 
   const databasePath = env.DB_PATH ?? '../database/facilimap.db';
   if (!databasePath.trim()) throw new Error('DB_PATH must not be empty.');
+  const photoPath = env.PHOTO_DIR ?? '../private-uploads';
+  if (!photoPath.trim()) throw new Error('PHOTO_DIR must not be empty.');
+  const photoDirectory = path.resolve(backendDirectory, photoPath);
+  const frontendDirectory = path.resolve(backendDirectory, '../frontend');
+  const photoRelativeToFrontend = path.relative(frontendDirectory, photoDirectory);
+  if (!photoRelativeToFrontend || (!photoRelativeToFrontend.startsWith('..') && !path.isAbsolute(photoRelativeToFrontend))) {
+    throw new Error('PHOTO_DIR must be outside frontend/.');
+  }
 
   const email = (env.ADMIN_EMAIL ?? '').trim().toLowerCase();
   const password = env.ADMIN_PASSWORD ?? '';
@@ -56,6 +64,7 @@ export function loadConfig(env = process.env) {
     port,
     corsOrigin,
     databasePath: path.resolve(backendDirectory, databasePath),
+    photoDirectory,
     auth,
   });
 }
