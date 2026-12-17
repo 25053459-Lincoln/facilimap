@@ -196,8 +196,9 @@ export function createFacilityDetailModal({
 
     if (bodyEl) {
       bodyEl.innerHTML = `
-        <div class="detail-loading-banner" role="status">
-          Fetching latest facility details &amp; verification status...
+        <div class="detail-loading-banner" role="status" aria-live="polite">
+          <span class="spinner-ring" aria-hidden="true"></span>
+          <span>Fetching latest facility details &amp; verification status...</span>
         </div>
       `;
     }

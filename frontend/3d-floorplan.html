@@ -92,12 +92,16 @@
       height: 100vh;
       height: 100dvh;
       touch-action: none;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
     #viewportWrap canvas {
       display: block;
       width: 100%;
       height: 100%;
       touch-action: none;
+      overscroll-behavior: none;
     }
     #labelsOverlay {
       position: absolute;
@@ -442,10 +446,11 @@
     }
     .non-evac-banner {
       position: absolute;
-      left: 50%;
+      left: 354px;
+      right: 304px;
       bottom: 14px;
-      transform: translateX(-50%);
-      max-width: min(560px, calc(100vw - 380px));
+      max-width: 560px;
+      margin: 0 auto;
       padding: 7px 12px;
       border-radius: 10px;
       background: rgba(254, 243, 199, 0.96);
@@ -464,6 +469,68 @@
         border-color: #f59e0b;
         color: #fef3c7;
       }
+    }
+
+    .scene-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 22;
+      backdrop-filter: blur(4px);
+    }
+    .scene-loading[hidden] { display: none; }
+    .scene-spinner {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 3px solid rgba(248, 250, 252, 0.25);
+      border-top-color: #60a5fa;
+      animation: scene-spin 0.75s linear infinite;
+    }
+    @keyframes scene-spin {
+      to { transform: rotate(360deg); }
+    }
+    .pins-empty-notice {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 12;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      font-size: 12px;
+      color: var(--text);
+    }
+    .pins-empty-notice[hidden] { display: none; }
+    .pins-empty-notice button {
+      min-height: 28px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .rail-zoom-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .rail-zoom-row .rail-btn {
+      width: 100%;
+      font-size: 14px;
+      font-weight: 700;
     }
 
     @media (pointer: coarse) {
@@ -504,6 +571,31 @@
         text-align: left;
         font-size: 11px;
         padding: 6px 10px;
+      }
+      .pins-empty-notice {
+        top: 68px;
+        left: 10px;
+        right: 84px;
+        transform: none;
+        justify-content: space-between;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .right-rail {
+        width: 60px;
+        padding: 4px;
+      }
+      .rail-btn {
+        width: 52px;
+        font-size: 10.5px;
+      }
+      .non-evac-banner {
+        right: 76px;
+        font-size: 10.5px;
+      }
+      .pins-empty-notice {
+        right: 76px;
       }
     }
   </style>
@@ -610,6 +702,11 @@
       <button id="panosBtn" class="rail-btn active" type="button" aria-pressed="true">360°</button>
       <button id="mode3dBtn" class="rail-btn active" type="button" aria-pressed="true">3D</button>
       <button id="modeTopBtn" class="rail-btn" type="button" aria-pressed="false">Top</button>
+      <button id="touchModeBtn" class="rail-btn" type="button" aria-pressed="false" title="Toggle 1-finger touch between Rotate and Pan">Rotate</button>
+      <div class="rail-zoom-row" role="group" aria-label="Zoom controls">
+        <button id="zoomInBtn" class="rail-btn" type="button" aria-label="Zoom in 3D view">+</button>
+        <button id="zoomOutBtn" class="rail-btn" type="button" aria-label="Zoom out 3D view">&minus;</button>
+      </div>
       <button id="fitBtn" class="rail-btn" type="button">Fit</button>
     </nav>
 
@@ -646,6 +743,16 @@
     <div id="nonEvacDisclaimer" class="non-evac-banner" role="note" aria-label="Non-evacuation wayfinding disclaimer">
       <strong>Wayfinding Only — Not for Emergency Evacuation:</strong>
       For general campus facility navigation only. In a fire or emergency, ignore 3D paths and follow official FCSIT / UM emergency exit signs.
+    </div>
+
+    <div id="pinsEmptyNotice" class="pins-empty-notice" role="status" aria-live="polite" hidden>
+      <span>No pins match active filter</span>
+      <button id="resetPinsFilterBtn" type="button">Show All Pins</button>
+    </div>
+
+    <div id="sceneLoading" class="scene-loading" role="status" aria-live="polite">
+      <span class="scene-spinner" aria-hidden="true"></span>
+      <span>Loading FCSIT 3D Campus...</span>
     </div>
 
     <div id="hoverTooltip" class="room-pill hover-tooltip" role="tooltip" aria-hidden="true">
@@ -908,6 +1015,12 @@
     const undoBtn = document.getElementById('undoBtn');
     const deletePinBtn = document.getElementById('deletePinBtn');
     const panosBtn = document.getElementById('panosBtn');
+    const sceneLoading = document.getElementById('sceneLoading');
+    const pinsEmptyNotice = document.getElementById('pinsEmptyNotice');
+    const resetPinsFilterBtn = document.getElementById('resetPinsFilterBtn');
+    const touchModeBtn = document.getElementById('touchModeBtn');
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
 
     const scene = new THREE.Scene();
     const darkSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -924,6 +1037,7 @@
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
+      if (sceneLoading) sceneLoading.hidden = true;
       document.getElementById('webglError').classList.add('visible');
       throw new Error('WebGLRenderer failed to initialize');
     }
@@ -934,6 +1048,7 @@
     renderer.domElement.setAttribute('aria-label', 'Interactive 3D FCSIT campus floorplan map');
     renderer.domElement.addEventListener('webglcontextlost', e => {
       e.preventDefault();
+      if (sceneLoading) sceneLoading.hidden = true;
       document.getElementById('webglError').classList.add('visible');
     });
     wrap.insertBefore(renderer.domElement, labelsOverlay);
@@ -941,9 +1056,49 @@
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(48, 10, 28);
     controls.enableDamping = !reducedMotionQuery.matches;
+    controls.dampingFactor = 0.08;
+    controls.enableRotate = true;
+    controls.enableZoom = true;
+    controls.enablePan = true;
+    controls.screenSpacePanning = false;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 1.1;
+    controls.panSpeed = 0.95;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     controls.minDistance = 20;
     controls.maxDistance = 260;
+
+    let isPanTouchMode = false;
+    let isClampingTarget = false;
+    function clampCameraTarget() {
+      if (isClampingTarget) return;
+      const cx = Math.max(-20, Math.min(120, controls.target.x));
+      const cy = Math.max(0, Math.min(48, controls.target.y));
+      const cz = Math.max(-30, Math.min(110, controls.target.z));
+      if (cx !== controls.target.x || cy !== controls.target.y || cz !== controls.target.z) {
+        isClampingTarget = true;
+        controls.target.set(cx, cy, cz);
+        controls.update();
+        isClampingTarget = false;
+      }
+    }
+
+    function zoomCameraBy(scaleFactor) {
+      const offset = camera.position.clone().sub(controls.target);
+      const currentDist = offset.length();
+      const nextDist = Math.max(controls.minDistance, Math.min(controls.maxDistance, currentDist * scaleFactor));
+      if (currentDist > 0) {
+        offset.multiplyScalar(nextDist / currentDist);
+        camera.position.copy(controls.target).add(offset);
+        controls.update();
+        labelsDirty = true;
+        requestRender();
+      }
+    }
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0xdbe3ef, 0.85));
     const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
@@ -1688,6 +1843,9 @@
 
       const clean = facilities.map(({ id, sample, floorKey, localY, x, y, waypointId, statusSource, liveFacilityId, ...rest }) => rest);
       jsonPreview.textContent = JSON.stringify(clean, null, 2);
+      if (pinsEmptyNotice) {
+        pinsEmptyNotice.hidden = facilityPinMeshes.length > 0;
+      }
       updateSelectionUi();
       requestRender();
     }
@@ -2259,6 +2417,31 @@
     document.getElementById('modeTopBtn').addEventListener('click', () => setCameraView(true));
     document.getElementById('fitBtn').addEventListener('click', () => setCameraView(isTopView));
 
+    touchModeBtn.addEventListener('click', () => {
+      isPanTouchMode = !isPanTouchMode;
+      controls.touches.ONE = isPanTouchMode ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+      touchModeBtn.textContent = isPanTouchMode ? 'Pan' : 'Rotate';
+      touchModeBtn.classList.toggle('active', isPanTouchMode);
+      touchModeBtn.setAttribute('aria-pressed', String(isPanTouchMode));
+      cursorInfo.textContent = isPanTouchMode
+        ? '1-finger touch: Pan · 2-finger pinch/drag: Zoom & Pan'
+        : '1-finger touch: Rotate · 2-finger pinch/drag: Zoom & Pan';
+    });
+
+    zoomInBtn.addEventListener('click', () => zoomCameraBy(0.8));
+    zoomOutBtn.addEventListener('click', () => zoomCameraBy(1.25));
+
+    resetPinsFilterBtn.addEventListener('click', () => {
+      categoryFilter = 'ALL';
+      document.querySelectorAll('.cat-btn').forEach(b => {
+        const active = b.dataset.cat === 'ALL';
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      setFloorFilterUi('ALL');
+      cursorInfo.textContent = 'Reset filters — showing all 14 campus pins';
+    });
+
     undoBtn.addEventListener('click', () => {
       for (let i = facilities.length - 1; i >= 0; i--) {
         if (!facilities[i].sample) {
@@ -2333,6 +2516,7 @@
     });
 
     controls.addEventListener('change', () => {
+      clampCameraTarget();
       labelsDirty = true;
       requestRender();
       const topLike = controls.getPolarAngle() < 0.12;
@@ -2363,6 +2547,9 @@
     });
 
     buildScene();
+    renderer.render(scene, camera);
+    renderDirty = false;
+    if (sceneLoading) sceneLoading.hidden = true;
     syncLiveFacilitiesFromApi();
     if (window.parent && window.parent !== window) {
       window.parent.postMessage({ source: 'facilimap-3d', type: '3d-ready' }, '*');

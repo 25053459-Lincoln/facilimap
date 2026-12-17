@@ -69,10 +69,12 @@ function getElements() {
     categoryChipsContainer: document.getElementById('category-chips'),
     searchWrap: document.querySelector('.search-wrap'),
     searchInput: document.getElementById('search-input'),
+    searchSpinner: document.getElementById('search-spinner'),
     searchClearBtn: document.getElementById('search-clear-btn'),
     resetFiltersBtn: document.getElementById('btn-reset-filters'),
     resultsSummary: document.getElementById('results-summary'),
     facilityList: document.getElementById('facility-list'),
+    facilityListLoading: document.getElementById('facility-list-loading'),
     emptyStateCard: document.getElementById('empty-state-card'),
     emptyTitle: document.getElementById('empty-state-title'),
     emptyDesc: document.getElementById('empty-state-desc'),
@@ -116,7 +118,10 @@ function getElements() {
       refreshBtn: document.getElementById('btn-admin-refresh'),
       addFacilityBtn: document.getElementById('btn-admin-add-facility'),
       tableBody: document.getElementById('admin-facilities-tbody'),
+      tableLoading: document.getElementById('admin-table-loading'),
       tableEmpty: document.getElementById('admin-table-empty'),
+      tableEmptyText: document.getElementById('admin-table-empty-text'),
+      resetFiltersBtn: document.getElementById('btn-admin-reset-filters'),
       loginModal: document.getElementById('admin-login-modal'),
       loginForm: document.getElementById('admin-login-form'),
       loginError: document.getElementById('admin-login-error'),
@@ -356,7 +361,7 @@ function renderFacilityCards(visible, els) {
   els.facilityList.querySelectorAll('.facility-card').forEach((node) => node.remove());
 
   if (visible.length === 0) {
-    els.emptyStateCard.hidden = false;
+    els.emptyStateCard.hidden = state.isLoading;
     return;
   }
 
@@ -432,6 +437,12 @@ function renderFacilities(els) {
   }
   if (els.searchWrap) {
     els.searchWrap.classList.toggle('is-loading', state.isLoading);
+  }
+  if (els.searchSpinner) {
+    els.searchSpinner.hidden = !state.isLoading;
+  }
+  if (els.facilityListLoading) {
+    els.facilityListLoading.hidden = !state.isLoading;
   }
 
   if (els.resultsSummary) {
@@ -511,6 +522,9 @@ async function loadFacilitiesFromApi(els) {
 
   state.isLoading = true;
   if (els.searchWrap) els.searchWrap.classList.add('is-loading');
+  if (els.searchSpinner) els.searchSpinner.hidden = false;
+  if (els.facilityListLoading) els.facilityListLoading.hidden = false;
+  if (els.emptyStateCard && getVisibleFacilities().length === 0) els.emptyStateCard.hidden = true;
 
   try {
     const records = await fetchFacilities({
