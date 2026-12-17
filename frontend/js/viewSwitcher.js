@@ -66,6 +66,7 @@ export function createMapViewSwitcher({
   loadTimeoutMs = 15000,
   onModeChange = null,
   onFallback = null,
+  on3dLoaded = null,
 } = {}) {
   const buttons = Array.from(modeButtons || []);
   let currentMode = MAP_MODES.TWO_D;
@@ -182,6 +183,7 @@ export function createMapViewSwitcher({
     loaded3d = true;
     has3dError = false;
     show3dReady();
+    on3dLoaded?.();
   }
 
   function handleIframeError() {

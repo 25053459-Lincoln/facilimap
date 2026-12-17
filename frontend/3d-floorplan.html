@@ -348,8 +348,126 @@
     }
     .hint { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
 
+    .cat-btn {
+      font-size: 11.5px;
+      padding: 5px 8px;
+      min-height: 32px;
+      flex: 1 1 auto;
+    }
+    .route-box {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .route-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .route-summary {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border-ctx);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .route-meta {
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--rail-active-text);
+    }
+    .route-steps {
+      margin: 4px 0 0 16px;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .route-warn-inline {
+      margin-top: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #b45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      .route-warn-inline { color: #fbbf24; }
+    }
+    .t12-tools {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .t12-tools summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+    }
+    .t12-tools-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .status-badge.status-operational {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .status-badge.status-maintenance {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .status-badge.status-inactive {
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .non-evac-banner {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      max-width: min(560px, calc(100vw - 380px));
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: rgba(254, 243, 199, 0.96);
+      border: 1px solid #f59e0b;
+      color: #78350f;
+      box-shadow: var(--shadow-sm);
+      font-size: 11.5px;
+      line-height: 1.35;
+      z-index: 11;
+      text-align: center;
+      pointer-events: auto;
+    }
+    @media (prefers-color-scheme: dark) {
+      .non-evac-banner {
+        background: rgba(120, 53, 15, 0.94);
+        border-color: #f59e0b;
+        color: #fef3c7;
+      }
+    }
+
     @media (pointer: coarse) {
-      button, select, input, .fl-btn, .rail-btn, .pano-close-btn, .panel-toggle-btn {
+      button, select, input, .fl-btn, .cat-btn, .rail-btn, .pano-close-btn, .panel-toggle-btn {
         min-height: 44px;
       }
       .fl-btn, .pano-close-btn { min-width: 44px; }
@@ -376,6 +494,17 @@
         right: 10px;
         width: auto;
       }
+      .non-evac-banner {
+        top: 10px;
+        bottom: auto;
+        left: 10px;
+        right: 84px;
+        transform: none;
+        max-width: none;
+        text-align: left;
+        font-size: 11px;
+        padding: 6px 10px;
+      }
     }
   </style>
   <script type="importmap">
@@ -391,10 +520,10 @@
   <main id="viewportWrap">
     <div id="labelsOverlay" aria-hidden="true"></div>
 
-    <aside id="leftPanel" class="left-panel" aria-label="Floorplan and facility plotting controls">
+    <aside id="leftPanel" class="left-panel" aria-label="Floorplan, facility pins, and 3D routing controls">
       <div class="panel-header">
         <h1 class="panel-title">FaciliMap · FCSIT 3D</h1>
-        <span class="panel-badge">Affine GPS</span>
+        <span id="statusLinkBadge" class="panel-badge">14 static pins</span>
         <button id="panelToggleBtn" class="panel-toggle-btn" type="button" aria-expanded="true" aria-controls="panelBody">
           Hide
         </button>
@@ -411,30 +540,67 @@
           <button class="fl-btn" data-floor="A3" type="button" aria-pressed="false">A3</button>
         </div>
 
+        <div class="seg" role="group" aria-label="Facility category filter">
+          <button class="cat-btn active" data-cat="ALL" type="button" aria-pressed="true">All (14)</button>
+          <button class="cat-btn" data-cat="water_dispenser" type="button" aria-pressed="false">Water (6)</button>
+          <button class="cat-btn" data-cat="motorcycle_parking" type="button" aria-pressed="false">Moto (1)</button>
+          <button class="cat-btn" data-cat="toilet" type="button" aria-pressed="false">Toilet (7)</button>
+        </div>
+
         <div class="slider-row hint">
           <label for="spreadSlider">Floor Separation</label>
           <input id="spreadSlider" type="range" min="0" max="100" value="44" />
         </div>
 
-        <label for="catSelect" class="sr-only">Facility category to plot</label>
-        <select id="catSelect">
-          <option value="water_dispenser">Plot: Water Dispenser (Missing)</option>
-          <option value="motorcycle_parking">Plot: Motorcycle Parking (Missing)</option>
-          <option value="toilet">Plot: Toilet (Mapped)</option>
-        </select>
+        <section class="route-box" aria-label="3D Preset Path Routing">
+          <div class="route-heading">
+            <span>3D Path Routing</span>
+            <span id="routeDistBadge" class="panel-badge">Wayfinding</span>
+          </div>
 
-        <label for="nameInput" class="sr-only">Optional facility name</label>
-        <input id="nameInput" type="text" placeholder="Optional facility name..." />
+          <label for="presetRouteSelect" class="sr-only">Preset 3D route</label>
+          <select id="presetRouteSelect">
+            <option value="">Quick Preset Route...</option>
+          </select>
 
-        <div id="cursorInfo" class="hint" aria-live="polite">Click floor or outdoor area to plot WGS84 GPS</div>
+          <label for="routeStartSelect" class="sr-only">Route starting point</label>
+          <select id="routeStartSelect"></select>
 
-        <div class="action-row">
-          <button id="copyAllBtn" class="primary" type="button">Copy T12 JSON</button>
-          <button id="undoBtn" type="button" disabled>Undo</button>
-          <button id="deletePinBtn" class="danger" type="button" hidden>Delete Pin</button>
-          <button id="clearBtn" type="button">Clear</button>
-        </div>
-        <pre id="jsonPreview" aria-label="Generated T12 seed JSON">[]</pre>
+          <label for="routeDestSelect" class="sr-only">Route destination facility</label>
+          <select id="routeDestSelect"></select>
+
+          <div class="action-row">
+            <button id="showRouteBtn" class="primary" type="button">Show Route</button>
+            <button id="clearRouteBtn" type="button" disabled>Clear Route</button>
+          </div>
+
+          <div id="routeSummary" class="route-summary" hidden aria-live="polite"></div>
+        </section>
+
+        <div id="cursorInfo" class="hint" aria-live="polite">Select a 3D facility pin or choose a preset route</div>
+
+        <details class="t12-tools">
+          <summary>T12 Pin Plotter Tools</summary>
+          <div class="t12-tools-body">
+            <label for="catSelect" class="sr-only">Facility category to plot</label>
+            <select id="catSelect">
+              <option value="water_dispenser">Plot: Water Dispenser</option>
+              <option value="motorcycle_parking">Plot: Motorcycle Parking</option>
+              <option value="toilet">Plot: Toilet</option>
+            </select>
+
+            <label for="nameInput" class="sr-only">Optional facility name</label>
+            <input id="nameInput" type="text" placeholder="Optional facility name..." />
+
+            <div class="action-row">
+              <button id="copyAllBtn" class="primary" type="button">Copy T12 JSON</button>
+              <button id="undoBtn" type="button" disabled>Undo</button>
+              <button id="deletePinBtn" class="danger" type="button" hidden>Delete Pin</button>
+              <button id="clearBtn" type="button">Clear</button>
+            </div>
+            <pre id="jsonPreview" aria-label="Generated T12 seed JSON">[]</pre>
+          </div>
+        </details>
       </div>
     </aside>
 
@@ -460,6 +626,28 @@
       <a id="panoLink" class="pano-link" href="#" target="_blank" rel="noopener noreferrer">Open Google Maps 360°</a>
     </section>
 
+    <section id="facilityCard" class="pano-card" aria-label="Selected 3D facility details">
+      <div class="pano-card-head">
+        <strong id="facCardTitle" class="pano-title">Facility</strong>
+        <button id="facCardCloseBtn" class="pano-close-btn" type="button" aria-label="Close facility card">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+      </div>
+      <span id="facCardStatusBadge" class="status-badge status-operational">Operational</span>
+      <div id="facCardMeta" class="hint pano-meta"></div>
+      <div class="action-row">
+        <button id="facCardRouteBtn" class="primary" type="button">Route Here</button>
+        <button id="facCardDetailsBtn" type="button">Full Details</button>
+      </div>
+    </section>
+
+    <div id="nonEvacDisclaimer" class="non-evac-banner" role="note" aria-label="Non-evacuation wayfinding disclaimer">
+      <strong>Wayfinding Only — Not for Emergency Evacuation:</strong>
+      For general campus facility navigation only. In a fire or emergency, ignore 3D paths and follow official FCSIT / UM emergency exit signs.
+    </div>
+
     <div id="hoverTooltip" class="room-pill hover-tooltip" role="tooltip" aria-hidden="true">
       <span id="hoverTitle" class="rn"></span>
       <span id="hoverSub" class="rc"></span>
@@ -474,12 +662,24 @@
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import {
+      NON_EVACUATION_DISCLAIMER,
+      FACILITY_CATEGORIES_3D,
+      FACILITY_STATUS_META,
+      STATIC_3D_FACILITY_NODES,
+      ROUTE_START_POINTS,
+      PRESET_3D_ROUTES,
+      mergeLiveFacilityStatuses,
+      findShortest3DPath,
+      findRouteToFacility,
+      normalizeFacilityStatus,
+    } from './js/floorplan3dData.js';
 
     const STORAGE_KEY = 'facilimap_t11_pins_v1';
     const CATS = {
-      motorcycle_parking: { label: 'Motorcycle Parking', color: 0xf97316, defaultHours: '00:00 - 23:59' },
-      water_dispenser: { label: 'Water Dispenser', color: 0x0ea5e9, defaultHours: '08:00 - 22:00' },
-      toilet: { label: 'Toilet', color: 0x14b8a6, defaultHours: '08:00 - 22:00' },
+      motorcycle_parking: { label: FACILITY_CATEGORIES_3D.motorcycle_parking.label, color: FACILITY_CATEGORIES_3D.motorcycle_parking.colorInt, defaultHours: FACILITY_CATEGORIES_3D.motorcycle_parking.defaultHours },
+      water_dispenser: { label: FACILITY_CATEGORIES_3D.water_dispenser.label, color: FACILITY_CATEGORIES_3D.water_dispenser.colorInt, defaultHours: FACILITY_CATEGORIES_3D.water_dispenser.defaultHours },
+      toilet: { label: FACILITY_CATEGORIES_3D.toilet.label, color: FACILITY_CATEGORIES_3D.toilet.colorInt, defaultHours: FACILITY_CATEGORIES_3D.toilet.defaultHours },
     };
 
     const TILE_COLORS = {
@@ -658,28 +858,9 @@
       { x: -6, y: 62 }, { x: 48, y: 74 }, { x: 96, y: 8 }, { x: 26, y: 80 }, { x: 100, y: 10 }, { x: 110, y: 62 },
     ];
 
-    const SEED_RAW = [
-      { id: 't-b1', name: 'Block B L1 Toilet (OSM)', category: 'toilet', building: 'Block B', floorKey: 'B1', floor: 'Level 1', x: 21.0, y: 62.5 },
-      { id: 't-b2', name: 'Block B L2 Toilet', category: 'toilet', building: 'Block B', floorKey: 'B2', floor: 'Level 2', x: 38.0, y: 60.0 },
-      { id: 't-b3', name: 'Block B L3 Toilet', category: 'toilet', building: 'Block B', floorKey: 'B3', floor: 'Level 3', x: 38.0, y: 58.0 },
-      { id: 't-a1', name: 'Block A L1 Toilet (OSM)', category: 'toilet', building: 'Block A', floorKey: 'A1', floor: 'Level 1', x: 59.5, y: 22.0 },
-      { id: 't-a2', name: 'Block A L2 Ladies Toilet', category: 'toilet', building: 'Block A', floorKey: 'A2', floor: 'Level 2', x: 70.0, y: 50.0 },
-      { id: 't-a3', name: 'Block A L3 Mens Toilet', category: 'toilet', building: 'Block A', floorKey: 'A3', floor: 'Level 3', x: 65.0, y: 50.0 },
-      { id: 'w-a1', name: 'Block A L1 Water Dispenser (OSM)', category: 'water_dispenser', building: 'Block A', floorKey: 'A1', floor: 'Level 1', x: 64.0, y: 21.5 },
-    ];
-
-    const facilities = SEED_RAW.map(p => {
-      const gps = planToGps(p.x, p.y);
-      return {
-        ...p,
-        localY: 0.71,
-        latitude: gps.lat,
-        longitude: gps.lon,
-        opening_hours: CATS[p.category].defaultHours,
-        status: 'operational',
-        sample: true,
-      };
-    });
+    const { nodes: initialStaticNodes } = mergeLiveFacilityStatuses(STATIC_3D_FACILITY_NODES, []);
+    const facilities = initialStaticNodes.map(node => ({ ...node }));
+    let liveLinkedCount = 0;
 
     function loadSavedPins() {
       try {
@@ -689,7 +870,7 @@
         if (Array.isArray(parsed)) {
           parsed.forEach(p => {
             if (p && p.id && p.category && CATS[p.category] && typeof p.x === 'number' && typeof p.y === 'number') {
-              facilities.push({ ...p, sample: false });
+              facilities.push({ ...p, status: normalizeFacilityStatus(p.status), sample: false });
             }
           });
         }
@@ -707,7 +888,21 @@
     const labelsOverlay = document.getElementById('labelsOverlay');
     const leftPanel = document.getElementById('leftPanel');
     const panelToggleBtn = document.getElementById('panelToggleBtn');
+    const statusLinkBadge = document.getElementById('statusLinkBadge');
     const panoCard = document.getElementById('panoCard');
+    const facilityCard = document.getElementById('facilityCard');
+    const facCardTitle = document.getElementById('facCardTitle');
+    const facCardStatusBadge = document.getElementById('facCardStatusBadge');
+    const facCardMeta = document.getElementById('facCardMeta');
+    const facCardRouteBtn = document.getElementById('facCardRouteBtn');
+    const facCardDetailsBtn = document.getElementById('facCardDetailsBtn');
+    const presetRouteSelect = document.getElementById('presetRouteSelect');
+    const routeStartSelect = document.getElementById('routeStartSelect');
+    const routeDestSelect = document.getElementById('routeDestSelect');
+    const showRouteBtn = document.getElementById('showRouteBtn');
+    const clearRouteBtn = document.getElementById('clearRouteBtn');
+    const routeDistBadge = document.getElementById('routeDistBadge');
+    const routeSummary = document.getElementById('routeSummary');
     const cursorInfo = document.getElementById('cursorInfo');
     const jsonPreview = document.getElementById('jsonPreview');
     const undoBtn = document.getElementById('undoBtn');
@@ -768,11 +963,13 @@
     scene.add(dirLight);
 
     let floorFilter = 'ALL';
+    let categoryFilter = 'ALL';
     let spread = 44;
     let showAllLabels = false;
     let showContext = true;
     let showPanos = true;
     let selectedPinId = null;
+    let activeRoute = null;
     let renderDirty = true;
     let labelsDirty = true;
     let isTopView = false;
@@ -795,6 +992,8 @@
     scene.add(pinGroup);
     const panoGroup = new THREE.Group();
     scene.add(panoGroup);
+    const routeGroup = new THREE.Group();
+    scene.add(routeGroup);
 
     // Shared geometries & materials
     const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -817,8 +1016,19 @@
     const pinStemMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
     const pinStemGeo = new THREE.CylinderGeometry(0.16, 0.16, 2.8, 8);
     const pinHeadGeo = new THREE.SphereGeometry(1.0, 16, 16);
+    const pinRingGeo = new THREE.RingGeometry(0.65, 1.02, 24);
     const catMats = Object.fromEntries(
       Object.entries(CATS).map(([k, meta]) => [k, new THREE.MeshStandardMaterial({ color: meta.color })])
+    );
+    const statusHeadMats = {
+      maintenance: new THREE.MeshStandardMaterial({ color: FACILITY_STATUS_META.maintenance.pinInt }),
+      inactive: new THREE.MeshStandardMaterial({ color: FACILITY_STATUS_META.inactive.pinInt }),
+    };
+    const statusRingMats = Object.fromEntries(
+      Object.entries(FACILITY_STATUS_META).map(([k, meta]) => [
+        k,
+        new THREE.MeshBasicMaterial({ color: meta.ringInt, side: THREE.DoubleSide }),
+      ])
     );
     const panoStemMat = new THREE.MeshBasicMaterial({ color: 0x5b21b6 });
     const panoPinMat = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.35 });
@@ -1373,9 +1583,11 @@
     function updatePinElevations() {
       pinEntries.forEach(entry => {
         const surfaceY = floorElevation(entry.f.floorKey) + (entry.f.localY ?? 0.71);
+        entry.ring.position.y = surfaceY + 0.08;
         entry.stem.position.y = surfaceY + 1.4;
         entry.head.position.y = surfaceY + 3.0;
       });
+      if (activeRoute) renderActiveRoute();
       requestRender();
     }
 
@@ -1395,6 +1607,36 @@
       requestRender();
     }
 
+    function setFloorFilterUi(nextFloor) {
+      floorFilter = nextFloor || 'ALL';
+      document.querySelectorAll('.fl-btn').forEach(b => {
+        const isActive = b.dataset.floor === floorFilter;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-pressed', String(isActive));
+      });
+      syncVisibility();
+      rebuildPins();
+    }
+
+    function updateFacilityCard(f) {
+      if (!f) {
+        facilityCard.classList.remove('visible');
+        return;
+      }
+      panoCard.classList.remove('visible');
+      const statusKey = normalizeFacilityStatus(f.status);
+      const statusMeta = FACILITY_STATUS_META[statusKey];
+      facCardTitle.textContent = f.name;
+      facCardStatusBadge.textContent = `${statusMeta.label}${f.statusSource === 'live' ? ' · Live' : ' · Static'}`;
+      facCardStatusBadge.className = `status-badge status-${statusKey}`;
+      const idText = f.facility_id ? `#${f.facility_id} · ` : '';
+      const hrs = f.opening_hours ? ` · ${f.opening_hours}` : '';
+      facCardMeta.textContent = `${idText}${f.building || 'FCSIT'} · ${f.floor} · ${CATS[f.category].label}${hrs}`;
+      facCardRouteBtn.disabled = !f.waypointId;
+      facCardDetailsBtn.disabled = !(f.liveFacilityId || f.facility_id);
+      facilityCard.classList.add('visible');
+    }
+
     function updateSelectionUi() {
       const userCount = facilities.filter(f => !f.sample).length;
       undoBtn.disabled = userCount === 0;
@@ -1403,7 +1645,9 @@
       pinEntries.forEach(entry => {
         const s = entry.f.id === selectedPinId ? 1.35 : 1.0;
         entry.head.scale.set(s, s, s);
+        entry.ring.scale.set(s, s, s);
       });
+      if (sel) updateFacilityCard(sel);
       requestRender();
     }
 
@@ -1414,28 +1658,267 @@
 
       const hasGroundContext = floorFilter === 'ALL' || floorFilter === 'B1' || floorFilter === 'A1';
       facilities.forEach(f => {
-        const visible = f.floorKey === 'OUTDOOR'
+        const floorVisible = f.floorKey === 'OUTDOOR'
           ? (showContext && hasGroundContext)
           : (floorFilter === 'ALL' || floorFilter === f.floorKey);
-        if (!visible) return;
+        const catVisible = categoryFilter === 'ALL' || f.category === categoryFilter;
+        if (!floorVisible || !catVisible) return;
+
+        const statusKey = normalizeFacilityStatus(f.status);
+        const headMat = statusHeadMats[statusKey] || catMats[f.category];
+        const ringMat = statusRingMats[statusKey] || statusRingMats.operational;
 
         const surfaceY = floorElevation(f.floorKey) + (f.localY ?? 0.71);
         const wz = 70 - f.y;
+        const ring = new THREE.Mesh(pinRingGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(f.x, surfaceY + 0.08, wz);
+
         const stem = new THREE.Mesh(pinStemGeo, pinStemMat);
         stem.position.set(f.x, surfaceY + 1.4, wz);
-        const head = new THREE.Mesh(pinHeadGeo, catMats[f.category]);
+
+        const head = new THREE.Mesh(pinHeadGeo, headMat);
         head.position.set(f.x, surfaceY + 3.0, wz);
         head.userData.facility = f;
+
         facilityPinMeshes.push(head);
-        pinEntries.push({ f, stem, head });
-        pinGroup.add(stem, head);
+        pinEntries.push({ f, ring, stem, head });
+        pinGroup.add(ring, stem, head);
       });
 
-      const clean = facilities.map(({ id, sample, floorKey, localY, x, y, ...rest }) => rest);
+      const clean = facilities.map(({ id, sample, floorKey, localY, x, y, waypointId, statusSource, liveFacilityId, ...rest }) => rest);
       jsonPreview.textContent = JSON.stringify(clean, null, 2);
       updateSelectionUi();
       requestRender();
     }
+
+    function disposeRouteGroup() {
+      while (routeGroup.children.length) {
+        const obj = routeGroup.children.pop();
+        if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+        if (obj.material && typeof obj.material.dispose === 'function') obj.material.dispose();
+      }
+    }
+
+    function renderActiveRoute() {
+      disposeRouteGroup();
+      if (!activeRoute || !activeRoute.found || !activeRoute.waypoints?.length) {
+        requestRender();
+        return;
+      }
+
+      const pts = activeRoute.waypoints.map(
+        wp => new THREE.Vector3(wp.x, floorElevation(wp.floorKey) + (wp.localY ?? 1.05), 70 - wp.y)
+      );
+
+      if (pts.length >= 2) {
+        const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.18);
+        const tubularSegments = Math.max(24, pts.length * 14);
+        const tubeGeo = new THREE.TubeGeometry(curve, tubularSegments, 0.42, 10, false);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: 0x2563eb,
+          emissive: 0x1d4ed8,
+          emissiveIntensity: 0.45,
+          roughness: 0.3,
+        });
+        routeGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+      }
+
+      const startPt = pts[0];
+      const endPt = pts[pts.length - 1];
+      const startMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x15803d, emissiveIntensity: 0.4 });
+      const endMat = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.4 });
+      const startMarker = new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 14), startMat);
+      startMarker.position.copy(startPt).setY(startPt.y + 0.45);
+      const endMarker = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.9, 14), endMat);
+      endMarker.position.copy(endPt).setY(endPt.y + 1.2);
+      endMarker.rotation.x = Math.PI;
+      routeGroup.add(startMarker, endMarker);
+      requestRender();
+    }
+
+    function renderRouteSummary(route) {
+      if (!route || !route.found) {
+        routeSummary.hidden = true;
+        routeSummary.textContent = '';
+        routeDistBadge.textContent = 'Wayfinding';
+        clearRouteBtn.disabled = true;
+        return;
+      }
+
+      routeDistBadge.textContent = `~${route.totalMeters} m`;
+      clearRouteBtn.disabled = false;
+      routeSummary.hidden = false;
+      routeSummary.textContent = '';
+
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'route-meta';
+      const targetName = route.targetFacility ? ` -> ${route.targetFacility.name}` : '';
+      metaDiv.textContent = `~${route.totalMeters} m · ~${route.estimatedSeconds}s walk · Floors: ${route.floorsVisited.join(' -> ')}${targetName}`;
+
+      const ol = document.createElement('ol');
+      ol.className = 'route-steps';
+      route.steps.forEach(stepText => {
+        const li = document.createElement('li');
+        li.textContent = stepText;
+        ol.appendChild(li);
+      });
+
+      const warnDiv = document.createElement('div');
+      warnDiv.className = 'route-warn-inline';
+      warnDiv.textContent = NON_EVACUATION_DISCLAIMER.shortLabel;
+
+      routeSummary.append(metaDiv, ol, warnDiv);
+    }
+
+    function clearActiveRoute() {
+      activeRoute = null;
+      disposeRouteGroup();
+      renderRouteSummary(null);
+      presetRouteSelect.value = '';
+      requestRender();
+    }
+
+    function showRouteToDestination(startId, destFacilityId, presetRouteId = '') {
+      const route = findRouteToFacility(startId, destFacilityId, facilities);
+      if (!route.found) {
+        cursorInfo.textContent = 'No 3D route available for that destination.';
+        clearActiveRoute();
+        return;
+      }
+
+      if (presetRouteId) {
+        presetRouteSelect.value = presetRouteId;
+      }
+      routeStartSelect.value = startId;
+      if (route.targetFacility) {
+        routeDestSelect.value = String(route.targetFacility.facility_id);
+        selectedPinId = route.targetFacility.id;
+        updateSelectionUi();
+      }
+
+      const needsAllFloors = route.floorsVisited.length > 1 || (floorFilter !== 'ALL' && !route.floorsVisited.includes(floorFilter));
+      if (needsAllFloors) {
+        setFloorFilterUi('ALL');
+      }
+
+      activeRoute = route;
+      renderActiveRoute();
+      renderRouteSummary(route);
+      cursorInfo.textContent = `Route ready (~${route.totalMeters} m). ${NON_EVACUATION_DISCLAIMER.shortLabel}.`;
+    }
+
+    function populateRoutingSelectors() {
+      PRESET_3D_ROUTES.forEach(preset => {
+        const opt = document.createElement('option');
+        opt.value = preset.id;
+        opt.textContent = preset.label;
+        presetRouteSelect.appendChild(opt);
+      });
+
+      ROUTE_START_POINTS.forEach(sp => {
+        const opt = document.createElement('option');
+        opt.value = sp.id;
+        opt.textContent = `From: ${sp.label}`;
+        routeStartSelect.appendChild(opt);
+      });
+      if (ROUTE_START_POINTS.length) {
+        routeStartSelect.value = ROUTE_START_POINTS[0].id;
+      }
+
+      refreshDestinationOptions();
+    }
+
+    function refreshDestinationOptions() {
+      const prev = routeDestSelect.value;
+      routeDestSelect.textContent = '';
+      facilities
+        .filter(f => f.sample && f.waypointId)
+        .forEach(f => {
+          const opt = document.createElement('option');
+          opt.value = String(f.facility_id);
+          const statusLabel = FACILITY_STATUS_META[normalizeFacilityStatus(f.status)].label;
+          opt.textContent = `To: ${f.name} [${f.floorKey} · ${statusLabel}]`;
+          routeDestSelect.appendChild(opt);
+        });
+      if (prev && Array.from(routeDestSelect.options).some(o => o.value === prev)) {
+        routeDestSelect.value = prev;
+      }
+    }
+
+    function applyLiveFacilities(apiRows) {
+      const userPins = facilities.filter(f => !f.sample);
+      const { nodes, linkedCount, totalStatic } = mergeLiveFacilityStatuses(STATIC_3D_FACILITY_NODES, apiRows);
+      liveLinkedCount = linkedCount;
+
+      facilities.length = 0;
+      nodes.forEach(n => facilities.push({ ...n }));
+      userPins.forEach(u => facilities.push(u));
+
+      statusLinkBadge.textContent = linkedCount > 0
+        ? `${linkedCount}/${totalStatic} live-linked`
+        : `${totalStatic} static pins`;
+
+      refreshDestinationOptions();
+      rebuildPins();
+    }
+
+    async function syncLiveFacilitiesFromApi() {
+      const params = new URLSearchParams(window.location.search);
+      const apiBase = (params.get('apiBase') || 'http://localhost:3000').replace(/\/+$/, '');
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 3000);
+      try {
+        const res = await fetch(`${apiBase}/api/facilities`, { signal: controller.signal });
+        if (!res.ok) return;
+        const payload = await res.json();
+        const rows = Array.isArray(payload) ? payload : payload?.data;
+        if (Array.isArray(rows) && rows.length) {
+          applyLiveFacilities(rows);
+        }
+      } catch {
+        // Offline / preview mode keeps static defaults silently.
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+
+    function selectExternalFacility(payload) {
+      const targetId = payload?.facilityId ?? payload?.facility?.facility_id;
+      const numId = Number(targetId);
+      const targetName = String(payload?.facility?.name ?? '').trim().toLowerCase();
+
+      const match = facilities.find(
+        f =>
+          (Number.isFinite(numId) && (Number(f.facility_id) === numId || Number(f.liveFacilityId) === numId)) ||
+          String(f.id) === String(targetId) ||
+          (targetName && String(f.name).trim().toLowerCase() === targetName)
+      );
+      if (!match) return;
+
+      selectedPinId = match.id;
+      if (categoryFilter !== 'ALL' && categoryFilter !== match.category) {
+        categoryFilter = 'ALL';
+        document.querySelectorAll('.cat-btn').forEach(b => {
+          const active = b.dataset.cat === 'ALL';
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+      }
+      if (floorFilter !== 'ALL' && floorFilter !== match.floorKey) {
+        setFloorFilterUi('ALL');
+      } else {
+        rebuildPins();
+      }
+
+      const targetY = floorElevation(match.floorKey) + (match.localY ?? 0.71) + 2;
+      controls.target.set(match.x, targetY, 70 - match.y);
+      controls.update();
+      updateSelectionUi();
+      cursorInfo.textContent = `Focused pin: ${match.name}`;
+    }
+
+    populateRoutingSelectors();
 
     function setPanelCollapsed(collapsed) {
       leftPanel.classList.toggle('collapsed', collapsed);
@@ -1533,7 +2016,9 @@
       } else if (first.userData.facility) {
         const f = first.userData.facility;
         renderer.domElement.style.cursor = 'pointer';
-        showHoverTip(f.name, `${f.floor} · ${CATS[f.category].label}`, e.clientX, e.clientY);
+        const statusLabel = FACILITY_STATUS_META[normalizeFacilityStatus(f.status)].label;
+        const idPart = f.facility_id ? `#${f.facility_id} · ` : '';
+        showHoverTip(f.name, `${idPart}${f.floor} · ${CATS[f.category].label} · ${statusLabel}`, e.clientX, e.clientY);
       } else {
         renderer.domElement.style.cursor = 'crosshair';
         const t = first.userData.labelTitle || first.userData.roomName;
@@ -1569,6 +2054,7 @@
         document.getElementById('panoTitle').textContent = p.name;
         document.getElementById('panoMeta').textContent = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · ${p.date} · © Raymond Wong`;
         document.getElementById('panoLink').href = url;
+        facilityCard.classList.remove('visible');
         panoCard.classList.add('visible');
         if (window.matchMedia('(max-width: 768px)').matches) setPanelCollapsed(true);
         cursorInfo.textContent = `360° Pano: ${p.name}`;
@@ -1579,9 +2065,14 @@
         const f = hit.object.userData.facility;
         selectedPinId = f.id;
         updateSelectionUi();
-        cursorInfo.textContent = f.sample
-          ? `Sample pin (read-only): ${f.name}`
-          : `Selected: ${f.name} (${f.latitude}, ${f.longitude})`;
+        const statusLabel = FACILITY_STATUS_META[normalizeFacilityStatus(f.status)].label;
+        cursorInfo.textContent = `${f.name} · ${statusLabel}${f.facility_id ? ` (#${f.facility_id})` : ''}`;
+        return;
+      }
+
+      const t12Tools = document.querySelector('.t12-tools');
+      if (t12Tools && !t12Tools.open) {
+        cursorInfo.textContent = 'Tip: Click a pin for details, or open "T12 Pin Plotter Tools" to plot custom pins.';
         return;
       }
 
@@ -1622,18 +2113,77 @@
 
     document.querySelectorAll('.fl-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        floorFilter = btn.dataset.floor;
-        document.querySelectorAll('.fl-btn').forEach(b => {
+        const nextFloor = btn.dataset.floor;
+        cursorInfo.textContent = nextFloor === 'ALL'
+          ? 'Showing all FCSIT floors + surroundings'
+          : `Showing ${FLOORS[nextFloor].block} ${FLOORS[nextFloor].label} (${nextFloor})`;
+        setFloorFilterUi(nextFloor);
+      });
+    });
+
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        categoryFilter = btn.dataset.cat || 'ALL';
+        document.querySelectorAll('.cat-btn').forEach(b => {
           const isActive = b === btn;
           b.classList.toggle('active', isActive);
           b.setAttribute('aria-pressed', String(isActive));
         });
-        cursorInfo.textContent = floorFilter === 'ALL'
-          ? 'Showing all FCSIT floors + surroundings'
-          : `Plotting on ${FLOORS[floorFilter].block} ${FLOORS[floorFilter].label} (${floorFilter})`;
-        syncVisibility();
+        cursorInfo.textContent = categoryFilter === 'ALL'
+          ? 'Showing all 3D facility categories'
+          : `Filtered pins: ${CATS[categoryFilter]?.label || categoryFilter}`;
         rebuildPins();
       });
+    });
+
+    presetRouteSelect.addEventListener('change', () => {
+      const preset = PRESET_3D_ROUTES.find(p => p.id === presetRouteSelect.value);
+      if (!preset) return;
+      showRouteToDestination(preset.startId, preset.facilityId, preset.id);
+    });
+
+    showRouteBtn.addEventListener('click', () => {
+      const startId = routeStartSelect.value || ROUTE_START_POINTS[0]?.id;
+      const destId = routeDestSelect.value;
+      if (!startId || !destId) return;
+      presetRouteSelect.value = '';
+      showRouteToDestination(startId, destId);
+    });
+
+    clearRouteBtn.addEventListener('click', () => {
+      clearActiveRoute();
+      cursorInfo.textContent = 'Cleared 3D wayfinding route';
+    });
+
+    document.getElementById('facCardCloseBtn').addEventListener('click', () => {
+      facilityCard.classList.remove('visible');
+    });
+
+    facCardRouteBtn.addEventListener('click', () => {
+      const sel = facilities.find(f => f.id === selectedPinId);
+      if (!sel || !sel.waypointId) return;
+      const startId = routeStartSelect.value || ROUTE_START_POINTS[0]?.id;
+      presetRouteSelect.value = '';
+      showRouteToDestination(startId, sel.facility_id ?? sel.id);
+    });
+
+    facCardDetailsBtn.addEventListener('click', () => {
+      const sel = facilities.find(f => f.id === selectedPinId);
+      if (!sel) return;
+      const detailId = sel.liveFacilityId ?? sel.facility_id;
+      if (window.parent && window.parent !== window && detailId) {
+        window.parent.postMessage(
+          {
+            source: 'facilimap-3d',
+            type: 'open-facility-details',
+            facilityId: detailId,
+            facility: sel,
+          },
+          '*'
+        );
+      } else {
+        cursorInfo.textContent = `ID #${detailId || sel.id}: ${sel.name} (${FACILITY_STATUS_META[normalizeFacilityStatus(sel.status)].label})`;
+      }
     });
 
     document.getElementById('spreadSlider').addEventListener('input', e => {
@@ -1670,8 +2220,19 @@
       panoCard.classList.remove('visible');
     });
     window.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && panoCard.classList.contains('visible')) {
-        panoCard.classList.remove('visible');
+      if (e.key === 'Escape') {
+        if (panoCard.classList.contains('visible')) panoCard.classList.remove('visible');
+        if (facilityCard.classList.contains('visible')) facilityCard.classList.remove('visible');
+      }
+    });
+
+    window.addEventListener('message', event => {
+      const data = event?.data;
+      if (!data || data.source !== 'facilimap-shell') return;
+      if (data.type === 'sync-facilities' && Array.isArray(data.facilities)) {
+        applyLiveFacilities(data.facilities);
+      } else if (data.type === 'select-facility') {
+        selectExternalFacility(data);
       }
     });
 
@@ -1802,6 +2363,10 @@
     });
 
     buildScene();
+    syncLiveFacilitiesFromApi();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ source: 'facilimap-3d', type: '3d-ready' }, '*');
+    }
     const tmpVec = new THREE.Vector3();
     function animate() {
       requestAnimationFrame(animate);
