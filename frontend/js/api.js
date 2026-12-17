@@ -8,19 +8,34 @@ export const ADMIN_FACILITY_STATUSES = Object.freeze(['operational', 'maintenanc
 export const MAX_REPORT_DESCRIPTION_LENGTH = 1000;
 export const MAX_REPORT_PHOTO_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_REPORT_PHOTO_TYPES = Object.freeze(['image/jpeg', 'image/png']);
+export const REPORT_STATUSES = Object.freeze(['pending', 'in_review', 'resolved', 'rejected']);
+export const REPORT_STATUS_TRANSITIONS = Object.freeze({
+  pending: Object.freeze(['in_review', 'resolved', 'rejected']),
+  in_review: Object.freeze(['resolved', 'rejected']),
+  resolved: Object.freeze([]),
+  rejected: Object.freeze([]),
+});
 const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
 
 function normalizeBaseUrl(baseUrl) {
   return String(baseUrl ?? '').replace(/\/+$/, '');
 }
 
-function validateFacilityId(facilityId) {
-  const idText = String(facilityId ?? '').trim();
+function validatePositiveSafeInt(value, fieldName = 'facilityId') {
+  const idText = String(value ?? '').trim();
   const idNum = Number(idText);
   if (!/^[1-9]\d*$/.test(idText) || !Number.isSafeInteger(idNum)) {
-    throw new Error('facilityId must be a positive safe integer without leading zeros.');
+    throw new Error(`${fieldName} must be a positive safe integer without leading zeros.`);
   }
   return idText;
+}
+
+function validateFacilityId(facilityId) {
+  return validatePositiveSafeInt(facilityId, 'facilityId');
+}
+
+export function validateReportId(reportId) {
+  return validatePositiveSafeInt(reportId, 'reportId');
 }
 
 function requireAuthToken(token) {
@@ -526,4 +541,129 @@ export async function submitIssueReport({
   }
 
   return responsePayload;
+}
+
+// ============================================================================
+// Admin Review Queue & Authenticated Report Media (T31 / T34 / T35 / T39)
+// ============================================================================
+
+export function isAllowedReportTransition(currentStatus, nextStatus) {
+  const current = String(currentStatus ?? '').trim().toLowerCase();
+  const next = String(nextStatus ?? '').trim().toLowerCase();
+  return Boolean(REPORT_STATUS_TRANSITIONS[current]?.includes(next));
+}
+
+export function buildAdminReportsUrl(baseUrl, { status = 'all' } = {}) {
+  const normalizedBase = normalizeBaseUrl(baseUrl);
+  const cleanStatus = String(status ?? '').trim().toLowerCase();
+  if (cleanStatus && cleanStatus !== 'all' && REPORT_STATUSES.includes(cleanStatus)) {
+    const params = new URLSearchParams({ status: cleanStatus });
+    return `${normalizedBase}/admin/reports?${params.toString()}`;
+  }
+  return `${normalizedBase}/admin/reports`;
+}
+
+export function buildAdminReportStatusUrl(baseUrl, reportId) {
+  const idText = validateReportId(reportId);
+  return `${normalizeBaseUrl(baseUrl)}/admin/reports/${idText}/status`;
+}
+
+export function buildAdminReportPhotoUrl(baseUrl, { reportId, photoRef = '' } = {}) {
+  const normalizedBase = normalizeBaseUrl(baseUrl);
+  const idText = validateReportId(reportId);
+  const cleanRef = String(photoRef ?? '').trim();
+
+  if (cleanRef.startsWith('/api/')) {
+    try {
+      const parsedBase = new URL(normalizedBase);
+      return `${parsedBase.origin}${cleanRef}`;
+    } catch {
+      return cleanRef;
+    }
+  }
+
+  if (/^https?:\/\//i.test(cleanRef)) {
+    try {
+      const parsedBase = new URL(normalizedBase);
+      const parsedRef = new URL(cleanRef);
+      if (parsedRef.origin === parsedBase.origin) {
+        return parsedRef.href;
+      }
+    } catch {
+      // Fall back to canonical backend media endpoint on invalid URL.
+    }
+  }
+
+  return `${normalizedBase}/admin/reports/${idText}/photo`;
+}
+
+export async function fetchAdminReports({ baseUrl, token, status = 'all', signal } = {}) {
+  const url = buildAdminReportsUrl(baseUrl, { status });
+  const payload = await requestJson(url, {
+    method: 'GET',
+    token,
+    signal,
+    fallbackMessage: 'Failed to fetch admin review queue',
+  });
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (payload && typeof payload === 'object' && Array.isArray(payload.reports)) {
+    return payload.reports;
+  }
+
+  throw new Error('Unexpected response format from GET /api/admin/reports');
+}
+
+export async function updateAdminReportStatus({ baseUrl, token, reportId, status, signal } = {}) {
+  const cleanStatus = String(status ?? '').trim().toLowerCase();
+  if (!REPORT_STATUSES.includes(cleanStatus)) {
+    throw new Error('Invalid target report status.');
+  }
+
+  const payload = await requestJson(buildAdminReportStatusUrl(baseUrl, reportId), {
+    method: 'PATCH',
+    token,
+    body: { status: cleanStatus },
+    signal,
+    fallbackMessage: 'Failed to update report status',
+  });
+
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('Unexpected response format from PATCH /api/admin/reports/:id/status');
+  }
+
+  return payload;
+}
+
+export async function fetchAdminReportPhotoBlob({
+  baseUrl,
+  token,
+  reportId,
+  photoRef = '',
+  signal,
+} = {}) {
+  const cleanToken = requireAuthToken(token);
+  const url = buildAdminReportPhotoUrl(baseUrl, { reportId, photoRef });
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      Accept: 'image/*',
+      Authorization: `Bearer ${cleanToken}`,
+    },
+    signal,
+  });
+
+  if (!response.ok) {
+    const errPayload = await parseJsonSafe(response);
+    throw createApiError(response, errPayload, 'Failed to load authenticated report photo');
+  }
+
+  const contentType = response.headers?.get?.('Content-Type') ?? '';
+  if (contentType && !contentType.toLowerCase().startsWith('image/')) {
+    throw new Error('Unexpected non-image response from report photo endpoint.');
+  }
+
+  return response.blob();
 }

@@ -9,6 +9,7 @@ import {
 import { computeFallbackCategories, renderCategoryChips } from './filters.js';
 import { createFacilityDetailModal } from './detailModal.js';
 import { createAdminDashboard } from './admin.js';
+import { createAdminReviewQueue } from './reviewQueue.js';
 import { createReportFormController } from './reportForm.js';
 import {
   createEmbeddedReportPinMap,
@@ -50,6 +51,7 @@ const state = {
   viewSwitcher: null,
   detailModal: null,
   adminDashboard: null,
+  reviewQueue: null,
   reportController: null,
   embeddedPinMap: null,
   mainPinPlacement: null,
@@ -155,6 +157,27 @@ function getElements() {
       deleteCloseBtn: document.getElementById('admin-delete-close-btn'),
       deleteCancelBtn: document.getElementById('admin-delete-cancel-btn'),
       confirmDeleteBtn: document.getElementById('btn-confirm-delete-facility'),
+    },
+    adminQueue: {
+      tabBadge: document.getElementById('admin-queue-badge'),
+      feedbackBanner: document.getElementById('admin-queue-feedback'),
+      countPending: document.getElementById('queue-count-pending'),
+      countInReview: document.getElementById('queue-count-in-review'),
+      countResolved: document.getElementById('queue-count-resolved'),
+      countRejected: document.getElementById('queue-count-rejected'),
+      searchInput: document.getElementById('admin-queue-search'),
+      statusFilter: document.getElementById('admin-queue-status-filter'),
+      refreshBtn: document.getElementById('btn-admin-queue-refresh'),
+      listEl: document.getElementById('admin-queue-list'),
+      emptyEl: document.getElementById('admin-queue-empty'),
+      photoModal: document.getElementById('admin-photo-modal'),
+      photoTitle: document.getElementById('admin-photo-title'),
+      photoCloseBtn: document.getElementById('admin-photo-close-btn'),
+      photoDoneBtn: document.getElementById('admin-photo-done-btn'),
+      photoLoading: document.getElementById('admin-photo-loading'),
+      photoError: document.getElementById('admin-photo-error'),
+      photoImg: document.getElementById('admin-photo-img'),
+      photoCaption: document.getElementById('admin-photo-caption'),
     },
     report: {
       form: document.getElementById('report-form'),
@@ -920,6 +943,31 @@ function bootstrap() {
     onFacilitiesMutated: async () => {
       await Promise.all([loadCategoriesFromApi(els), loadFacilitiesFromApi(els)]);
     },
+    onAuthenticated: async () => {
+      await state.reviewQueue?.loadReports();
+    },
+    onSessionCleared: () => {
+      state.reviewQueue?.reset();
+    },
+    onTabChange: (tabName) => {
+      if (tabName === 'queue') {
+        state.reviewQueue?.loadReports();
+      }
+    },
+    closeExtraModal: () => {
+      if (state.reviewQueue?.isPhotoModalOpen()) {
+        state.reviewQueue.closePhotoPreview();
+        return true;
+      }
+      return false;
+    },
+  });
+
+  state.reviewQueue = createAdminReviewQueue({
+    els: els.adminQueue,
+    apiBaseUrl: FACILIMAP_CONFIG.apiBaseUrl,
+    getAccessToken: () => state.adminDashboard?.getAccessToken() ?? '',
+    onUnauthorized: () => state.adminDashboard?.handleUnauthorized(),
   });
 
   state.reportController = createReportFormController({
@@ -1009,6 +1057,7 @@ function bootstrap() {
       state.adminDashboard?.openLoginModal();
     },
     getAdminState: () => state.adminDashboard?.getState() ?? null,
+    getReviewQueueState: () => state.reviewQueue?.getState() ?? null,
     getReporterToken: () => state.reportController?.getReporterToken() ?? null,
     getReportedCoordinates: () => state.reportController?.getCoordinates() ?? null,
     setReportCoordinates: (lat, lng, label) =>
@@ -1029,6 +1078,7 @@ function bootstrap() {
       viewSwitcher: undefined,
       detailModal: undefined,
       adminDashboard: undefined,
+      reviewQueue: undefined,
       reportController: undefined,
       embeddedPinMap: undefined,
       mainPinPlacement: undefined,
