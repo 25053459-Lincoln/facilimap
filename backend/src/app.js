@@ -5,13 +5,14 @@ import { createFacility, deactivateFacility, parseNewFacility, updateFacility, v
 import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
 import { getFacilityById, listFacilities, parseFacilityFilters } from './facilities.js';
-import { isReportOwner, readReportPhoto } from './report-media.js';
+import { isReportOwner, parseReportMultipart, readReportPhoto, removeReportPhoto } from './report-media.js';
+import { createReportLimiters, insertReport, parseReportInput, reporterToken } from './report-submission.js';
 
 export function createApp(config, { database, writeDatabase } = {}) {
   const app = express();
   const auth = createAdminAuth(config, database);
   app.locals.requireAdmin = auth.requireAdmin;
-  app.set('trust proxy', false);
+  app.set('trust proxy', config.trustedProxyIps?.length ? config.trustedProxyIps : false);
   app.disable('x-powered-by');
   app.set('query parser', 'simple');
   app.use(cors({
@@ -62,6 +63,37 @@ export function createApp(config, { database, writeDatabase } = {}) {
       throw new HttpError(400, 'This endpoint does not accept a request body');
     }
     res.json(deactivateFacility(writeDatabase, id));
+  });
+  const reportLimiters = createReportLimiters();
+  app.post('/api/reports', (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  }, reportLimiters.byIp, reporterToken, reportLimiters.byToken,
+  express.json({ limit: '100kb' }), async (req, res) => {
+    if (Object.keys(req.query).length) throw new HttpError(400, 'This endpoint does not accept query parameters');
+    if (!writeDatabase) throw new HttpError(503, 'Database unavailable');
+    const columns = writeDatabase.prepare('PRAGMA table_info(ISSUE_REPORT)').all().map(row => row.name);
+    if (!['reporter_token_hash', 'custom_location', 'reported_lat', 'reported_lng']
+      .every(name => columns.includes(name))) throw new HttpError(503, 'T54 report migration required');
+    const multipart = Boolean(req.is('multipart/form-data'));
+    if (!multipart && !req.is('application/json')) {
+      throw new HttpError(415, 'Use application/json or multipart/form-data');
+    }
+    let photo;
+    let inserted = false;
+    try {
+      const body = multipart
+        ? await parseReportMultipart(req, { directory: config.photoDirectory })
+        : { fields: req.body, photo: null };
+      photo = body.photo;
+      const input = parseReportInput(body.fields, { multipart });
+      const result = insertReport(writeDatabase, input, req.reporterTokenHash, photo?.photoRef ?? null);
+      inserted = true;
+      res.status(201).json(result);
+    } catch (error) {
+      if (photo && !inserted) await removeReportPhoto(photo.photoRef, config.photoDirectory);
+      throw error;
+    }
   });
   app.use(express.json({ limit: '100kb' }));
 

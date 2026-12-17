@@ -68,7 +68,7 @@ export function createAdminAuth(config, database, { now = Date.now } = {}) {
     limit: 10,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    // Direct connections only: forwarded headers are ignored while trust proxy is false.
+    // T32 trusts forwarded IPs only from explicitly configured proxy addresses.
     validate: { xForwardedForHeader: false, forwardedHeader: false },
     handler: (_req, _res, next) => next(new HttpError(429, 'Too many login attempts. Try again later.')),
   });

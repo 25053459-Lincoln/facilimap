@@ -612,3 +612,49 @@ Run `npm ci && npm test` inside `backend/`, and
 `node --test database/test/*.test.cjs` from
 the repository root. Automated media tests use temporary databases and photo
 directories. T31 adds no report creation endpoint; T32 integrates this handler.
+
+## T32 — POST issue reports
+
+`POST /api/reports` accepts `application/json` without a photo or
+`multipart/form-data` with one optional `photo`. Pass the persistent T36 UUID v4
+in `X-Reporter-Token`; a missing or malformed token returns JSON 401. The raw
+token is never stored. The API stores its SHA-256 hash for T33 ownership checks.
+Set `pdpa_consent` to JSON `true` or multipart string `true`.
+
+Required fields are `description` (1–1000 characters), a valid reported pin
+(`latitude`/`longitude` as currently sent by T36, or
+`reported_lat`/`reported_lng`), and **either** a positive `facility_id` or a
+nonempty `custom_location` (max 200 characters). Do not submit both coordinate
+name pairs. Facility IDs must exist; `custom_location` may accompany a facility
+ID. The API writes `reported_lat`/`reported_lng`, `pending` status, optional
+private `photo_ref`, and a server timestamp. A 201 response contains
+`report_id`, submitted fields, `status`, `created_at`, and `has_photo`; it does
+not return the token hash or storage path. T33 can query by the hash of the
+same `X-Reporter-Token`, and T36 can display the returned `report_id`/`status`.
+
+Each Node process permits up to 30 attempts per IP and 10 per valid reporter
+token per 15 minutes; 429 includes `Retry-After`. Invalid-token attempts count
+against the IP limit. The default direct connection ignores forged
+`X-Forwarded-For`. Only when running behind a known reverse proxy, put its
+specific IP/CIDR in `TRUSTED_PROXY_IPS` in `backend/.env` and ensure that proxy
+overwrites forwarding headers. Never use a blanket `trust proxy: true`. In-memory
+limits reset after a Node restart and require shared storage if the deployment
+uses multiple Node processes.
+
+From the repository root, run `node database/seed.cjs` for a fresh DB, or back
+up and run `node database/migrate_t54.cjs` for an existing old DB. Then from
+`backend/` run `npm ci`, `npm test`, `npm start`. Example JSON request:
+
+```sh
+curl -i -X POST http://localhost:3000/api/reports \
+  -H "Content-Type: application/json" \
+  -H "X-Reporter-Token: <your-persistent-UUID-v4>" \
+  -d '{"facility_id":1012,"description":"Tap is broken","latitude":3.12835,"longitude":101.650219,"pdpa_consent":true}'
+```
+
+T36 currently sends `facility_id: null` for its General FCSIT option, but has
+no `custom_location` input. Its owner should add a location label and pass it
+as `custom_location` in JSON or multipart; until then, general reports return
+400. Linked facility reports work with the existing T36 payload. T36's
+reporter-token generator should also remove its `Math.random()` fallback so a
+security-sensitive token is never generated without a cryptographic source.

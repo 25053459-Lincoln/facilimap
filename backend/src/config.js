@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isIP } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { passwordHashPattern } from './password.js';
@@ -34,6 +35,18 @@ export function loadConfig(env = process.env) {
     throw new Error('PHOTO_DIR must be outside frontend/.');
   }
 
+  // Trust only explicitly named reverse-proxy addresses/subnets, never all
+  // forwarded headers or an arbitrary number of proxy hops.
+  const trustedProxyIps = (env.TRUSTED_PROXY_IPS ?? '').split(',').map(value => value.trim()).filter(Boolean);
+  for (const address of trustedProxyIps) {
+    const [ip, prefix, extra] = address.split('/');
+    const version = isIP(ip);
+    if (!version || extra !== undefined || (prefix !== undefined &&
+      (!/^\d+$/.test(prefix) || Number(prefix) < 1 || Number(prefix) > (version === 4 ? 32 : 128)))) {
+      throw new Error('TRUSTED_PROXY_IPS must be comma-separated proxy IP addresses or CIDRs (never /0).');
+    }
+  }
+
   const email = (env.ADMIN_EMAIL ?? '').trim().toLowerCase();
   const password = env.ADMIN_PASSWORD ?? '';
   const passwordHash = env.ADMIN_PASSWORD_HASH ?? '';
@@ -65,6 +78,7 @@ export function loadConfig(env = process.env) {
     corsOrigin,
     databasePath: path.resolve(backendDirectory, databasePath),
     photoDirectory,
+    trustedProxyIps,
     auth,
   });
 }
