@@ -19,26 +19,32 @@ function database(t) {
 }
 function report(db, user = 'student-1', facility = 1, lat = 3.12, lon = 101.65, status = 'pending') {
   return db.prepare(`INSERT INTO ISSUE_REPORT
-    (reporter_user_id, facility_id, description, latitude, longitude, status)
+    (reporter_user_id, facility_id, description, reported_lat, reported_lng, status)
     VALUES (?, ?, 'Test issue', ?, ?, ?)`).run(user, facility, lat, lon, status).lastInsertRowid;
 }
 
-test('five tables, six indexes, repeatable index script and valid database', t => {
+test('five tables, seven indexes, repeatable index script and valid database', t => {
   const db = database(t);
   assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table'").get().n, 5);
   db.exec(indexes);
-  assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'").get().n, 6);
+  assert.equal(db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%'").get().n, 7);
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
-test('reports require an existing user; facility link is optional but must be valid', t => {
+test('reports require a valid legacy user or anonymous token hash; facility link is optional', t => {
   const db = database(t);
-  assert.throws(() => report(db, null), /NOT NULL/);
+  assert.throws(() => report(db, null), /CHECK/);
   assert.throws(() => report(db, 'missing'), /FOREIGN KEY/);
   assert.throws(() => report(db, 'student-1', 999), /FOREIGN KEY/);
   assert.doesNotThrow(() => report(db, 'student-1', null));
+  const anonymous = db.prepare(`INSERT INTO ISSUE_REPORT
+    (reporter_token_hash, description, reported_lat, reported_lng, status)
+    VALUES (?, 'anonymous', 3.12, 101.65, 'pending')`);
+  assert.doesNotThrow(() => anonymous.run('a'.repeat(64)));
+  assert.throws(() => anonymous.run('not-a-hash'), /CHECK/);
+  assert.throws(() => db.exec(`UPDATE ISSUE_REPORT SET reporter_user_id='student-1' WHERE reporter_token_hash IS NOT NULL`), /CHECK/);
   assert.throws(() => db.exec('UPDATE FACILITY SET category_id=999 WHERE facility_id=1'), /FOREIGN KEY/);
 });
 
