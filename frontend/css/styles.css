@@ -1673,6 +1673,22 @@ a:focus-visible {
   .report-pin-map {
     height: 220px;
   }
+
+  .queue-card-header,
+  .queue-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .queue-transition-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .queue-card-actions .btn {
+    min-height: 44px;
+  }
 }
 
 /* ==========================================================================
@@ -2389,4 +2405,178 @@ a:focus-visible {
   justify-content: center;
   filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));
   cursor: grab;
+}
+
+/* ==========================================================================
+   Admin Review Queue & Authenticated Photo Modal (T39)
+   ========================================================================== */
+.admin-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.queue-counts-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.queue-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.admin-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.queue-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.queue-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.queue-card-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.queue-facility-tag {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.queue-timestamp {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.queue-card-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.queue-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.queue-audit-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.queue-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.queue-transition-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.queue-no-photo,
+.queue-finalized-note {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-style: italic;
+}
+
+.report-status-pending {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+
+.report-status-in-review {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: #93c5fd;
+}
+
+.report-status-resolved {
+  background: var(--accent-ok-bg);
+  color: var(--accent-ok);
+  border-color: #86efac;
+}
+
+.report-status-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.admin-photo-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  overflow: hidden;
+}
+
+.admin-photo-img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  display: block;
+}
+
+.admin-photo-caption {
+  margin: 10px 0 0;
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
 }

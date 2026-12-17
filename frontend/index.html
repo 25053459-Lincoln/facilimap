@@ -535,7 +535,8 @@
               aria-selected="false"
               data-admin-tab="queue"
             >
-              Review Queue (T39)
+              Review Queue
+              <span id="admin-queue-badge" class="admin-tab-badge" hidden>0</span>
             </button>
           </div>
 
@@ -590,10 +591,44 @@
             </div>
           </div>
 
-          <div id="admin-panel-queue" class="admin-panel admin-queue-placeholder" hidden>
-            <span class="placeholder-badge">Upcoming &middot; T39</span>
-            <h2>Citizen Issue Review Queue</h2>
-            <p>Submitted facility reports, photo inspection, and Verify / Resolve / Reject audit logging will appear here in T39.</p>
+          <div id="admin-panel-queue" class="admin-panel" hidden>
+            <div id="admin-queue-feedback" class="admin-feedback-banner" role="status" aria-live="polite" hidden></div>
+
+            <div class="queue-counts-strip" aria-label="Review queue summary">
+              <span class="queue-count-pill">Pending: <strong id="queue-count-pending">0</strong></span>
+              <span class="queue-count-pill">In Review: <strong id="queue-count-in-review">0</strong></span>
+              <span class="queue-count-pill">Resolved: <strong id="queue-count-resolved">0</strong></span>
+              <span class="queue-count-pill">Rejected: <strong id="queue-count-rejected">0</strong></span>
+            </div>
+
+            <div class="admin-toolbar">
+              <div class="admin-toolbar-filters">
+                <input
+                  id="admin-queue-search"
+                  class="admin-input"
+                  type="search"
+                  placeholder="Search report ID, description, reporter..."
+                  aria-label="Filter review queue"
+                />
+                <select id="admin-queue-status-filter" class="admin-select" aria-label="Filter queue by status">
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="in_review">In Review</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+              <div class="admin-toolbar-actions">
+                <button id="btn-admin-queue-refresh" type="button" class="btn btn-secondary">
+                  Refresh Queue
+                </button>
+              </div>
+            </div>
+
+            <div id="admin-queue-list" class="admin-queue-list"></div>
+            <div id="admin-queue-empty" class="admin-table-empty" hidden>
+              No issue reports match the current queue filters.
+            </div>
           </div>
         </div>
       </div>
@@ -757,6 +792,32 @@
       <div class="modal-footer">
         <button id="admin-delete-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
         <button id="btn-confirm-delete-facility" class="btn btn-danger" type="button">Deactivate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Screen 4 Modal: Authenticated Report Photo Preview (T39) -->
+  <div id="admin-photo-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="admin-photo-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h2 id="admin-photo-title">Report Photo Evidence</h2>
+          <p class="modal-subtitle">Fetched via authenticated JWT media request with automatic object URL cleanup.</p>
+        </div>
+        <button id="admin-photo-close-btn" class="icon-close-btn" type="button" aria-label="Close photo preview">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="admin-photo-loading" class="detail-loading-banner" role="status" hidden>
+          Loading authenticated photo attachment...
+        </div>
+        <div id="admin-photo-error" class="admin-feedback-banner" role="alert" hidden></div>
+        <div class="admin-photo-stage">
+          <img id="admin-photo-img" class="admin-photo-img" alt="Submitted issue evidence" hidden />
+        </div>
+        <p id="admin-photo-caption" class="admin-photo-caption"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="admin-photo-done-btn" class="btn btn-secondary" type="button">Close</button>
       </div>
     </div>
   </div>

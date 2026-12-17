@@ -182,6 +182,10 @@ export function createAdminDashboard({
   defaultCenter = [3.1282, 101.6506],
   storage = globalThis.sessionStorage,
   onFacilitiesMutated = null,
+  onAuthenticated = null,
+  onSessionCleared = null,
+  onTabChange = null,
+  closeExtraModal = null,
 } = {}) {
   const adminState = {
     session: readStoredSession(storage),
@@ -246,6 +250,7 @@ export function createAdminDashboard({
     if (els.queuePanel) {
       els.queuePanel.hidden = adminState.activeTab !== 'queue';
     }
+    onTabChange?.(adminState.activeTab);
   }
 
   function syncCategoryOptions() {
@@ -481,9 +486,11 @@ export function createAdminDashboard({
 
   function handleUnauthorized(message = 'Your admin session expired or was revoked. Please sign in again.') {
     setSession(null);
+    closeExtraModal?.();
     closeFacilityModal();
     closeDeleteModal();
     renderAuthState();
+    onSessionCleared?.();
     openLoginModal(message);
   }
 
@@ -543,6 +550,7 @@ export function createAdminDashboard({
 
     renderAuthState();
     await loadFacilities();
+    await onAuthenticated?.();
     return true;
   }
 
@@ -574,6 +582,7 @@ export function createAdminDashboard({
       setBanner(els.feedbackBanner, `Signed in as ${result.user.user_id}.`, 'success');
       renderAuthState();
       await loadFacilities();
+      await onAuthenticated?.();
     } catch (error) {
       setBanner(els.loginError, error?.message || 'Admin sign-in failed.', 'error');
     } finally {
@@ -585,9 +594,11 @@ export function createAdminDashboard({
   async function handleLogout() {
     const token = adminState.session?.accessToken;
     setSession(null);
+    closeExtraModal?.();
     closeFacilityModal();
     closeDeleteModal();
     renderAuthState();
+    onSessionCleared?.();
     setBanner(els.feedbackBanner, '');
 
     if (token) {
@@ -865,7 +876,12 @@ export function createAdminDashboard({
     handleDeleteConfirm,
     setActiveTab,
     isAuthenticated,
+    getAccessToken: () => adminState.session?.accessToken ?? '',
+    handleUnauthorized,
     closeTopModal() {
+      if (closeExtraModal?.()) {
+        return true;
+      }
       if (els.deleteModal && !els.deleteModal.hidden) {
         closeDeleteModal();
         return true;
