@@ -475,6 +475,10 @@ function renderFacilities(els) {
   updateConnectionPill(els);
   state.reportController?.syncFacilityOptions();
 
+  if (state.mapMode === MAP_MODES.THREE_D) {
+    syncFacilitiesTo3D();
+  }
+
   if (state.mapController?.facilityLayer) {
     state.markersById = renderFacilityPins(state.mapController.facilityLayer, visible, {
       selectedFacilityId: state.selectedFacilityId,
@@ -689,6 +693,14 @@ function enterReportFlow(els, { facility = null, forceMainMapPick = false } = {}
   switchView('report', els);
 }
 
+function syncFacilitiesTo3D() {
+  if (!state.viewSwitcher) return false;
+  return state.viewSwitcher.postTo3D({
+    type: 'sync-facilities',
+    facilities: state.facilities,
+  });
+}
+
 function initViewSwitcher(els) {
   const switcher = createMapViewSwitcher({
     modeButtons: els.modeButtons,
@@ -702,12 +714,17 @@ function initViewSwitcher(els) {
     back2dBtn: els.back2dBtn,
     fallbackBack2dBtn: els.fallbackBack2dBtn,
     floorplanUrl: FACILIMAP_CONFIG.floorplan3dUrl,
+    on3dLoaded: () => {
+      syncFacilitiesTo3D();
+    },
     onModeChange: (nextMode) => {
       state.mapMode = nextMode;
       syncUrlQueryParam('mode', nextMode === MAP_MODES.THREE_D ? MAP_MODES.THREE_D : null);
       updateConnectionPill(els);
 
-      if (nextMode === MAP_MODES.TWO_D && state.mapController) {
+      if (nextMode === MAP_MODES.THREE_D) {
+        syncFacilitiesTo3D();
+      } else if (nextMode === MAP_MODES.TWO_D && state.mapController) {
         window.requestAnimationFrame(() => state.mapController.invalidateSize());
       }
     },
@@ -821,6 +838,28 @@ function bindEvents(els) {
     ) {
       event.preventDefault();
       els.searchInput.focus();
+    }
+  });
+
+  window.addEventListener('message', (event) => {
+    const data = event?.data;
+    if (!data || data.source !== 'facilimap-3d') return;
+    if (data.type === '3d-ready') {
+      syncFacilitiesTo3D();
+    } else if (data.type === 'open-facility-details') {
+      const matched = data.facilityId != null ? findFacilityById(data.facilityId) : null;
+      const target =
+        matched ??
+        (data.facility
+          ? {
+              ...data.facility,
+              facility_id: data.facility.liveFacilityId ?? data.facility.facility_id ?? data.facilityId,
+              icon_key: data.facility.icon_key || data.facility.category,
+            }
+          : data.facilityId);
+      if (target != null) {
+        openFacilityDetails(target, els);
+      }
     }
   });
 }
