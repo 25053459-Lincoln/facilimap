@@ -4,6 +4,7 @@ import { createAdminAuth } from './auth.js';
 import { createFacility, deactivateFacility, parseNewFacility, updateFacility, verifyFacility } from './admin-facilities.js';
 import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
+import { listMyReports } from './my-reports.js';
 import { getFacilityById, listFacilities, parseFacilityFilters } from './facilities.js';
 import { isReportOwner, parseReportMultipart, readReportPhoto, removeReportPhoto } from './report-media.js';
 import { createReportLimiters, insertReport, parseReportInput, reporterToken } from './report-submission.js';
@@ -96,6 +97,15 @@ export function createApp(config, { database, writeDatabase } = {}) {
     }
   });
   app.use(express.json({ limit: '100kb' }));
+
+  app.get('/api/reports/mine', (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  }, reporterToken, (req, res) => {
+    if (Object.keys(req.query).length) throw new HttpError(400, 'This endpoint does not accept query parameters');
+    if (!database) throw new HttpError(503, 'Database unavailable');
+    res.json(listMyReports(database, req.reporterTokenHash));
+  });
 
   app.get('/api/reports/:id/photo', (req, res, next) => {
     res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });

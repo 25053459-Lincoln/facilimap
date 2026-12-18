@@ -658,3 +658,31 @@ as `custom_location` in JSON or multipart; until then, general reports return
 400. Linked facility reports work with the existing T36 payload. T36's
 reporter-token generator should also remove its `Math.random()` fallback so a
 security-sensitive token is never generated without a cryptographic source.
+
+## T33 — My reports
+
+`GET /api/reports/mine` requires the same UUID v4 `X-Reporter-Token` used for
+`POST /api/reports`. It hashes the token before querying and returns a JSON
+array containing only that token's reports. A valid token with no reports gets
+`200 []`; a missing or malformed token gets JSON 401. Query parameters are not
+accepted. Responses use `Cache-Control: private, no-store`.
+
+Each row includes `report_id`, `facility_id`, nullable `facility_name` (from a
+LEFT JOIN), `custom_location`, `description`, `reported_lat`, `reported_lng`,
+`status`, `created_at`, and boolean `has_photo`. Rows are newest first, with
+`report_id` breaking timestamp ties. No raw token, token hash, storage path or
+other reporter's records are exposed. T38 can fetch a photo for a row with
+`has_photo: true` using `GET /api/reports/:id/photo` and the same token header;
+it should create and later revoke a Blob URL. Keep the token in the header,
+never in a URL. The API returns 503 until the T54 migration is present.
+
+After seeding or migrating the database, run `npm ci`, `npm test`, and
+`npm start` from `backend/`. With the token you used when submitting:
+
+```sh
+curl -i http://localhost:3000/api/reports/mine \
+  -H 'X-Reporter-Token: <same-persistent-UUID-v4>'
+```
+
+T33 is based on T32. Review and merge the prerequisite T54/T31/T32 commits
+into `dev` before merging T33; compare the PR files after each merge.
