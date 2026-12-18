@@ -31,7 +31,7 @@ export function createAdminAuth(config, database, { now = Date.now } = {}) {
 
   // Reuse for every T22/T27/T34 admin route. Never trust a client-supplied role/user ID.
   function requireAdmin(req, res, next) {
-    res.set('Cache-Control', 'no-store');
+    if (!res.getHeader('Cache-Control')) res.set('Cache-Control', 'no-store');
     try {
       available();
       pruneSessions();
@@ -68,7 +68,7 @@ export function createAdminAuth(config, database, { now = Date.now } = {}) {
     limit: 10,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    // Direct connections only: forwarded headers are ignored while trust proxy is false.
+    // T32 trusts forwarded IPs only from explicitly configured proxy addresses.
     validate: { xForwardedForHeader: false, forwardedHeader: false },
     handler: (_req, _res, next) => next(new HttpError(429, 'Too many login attempts. Try again later.')),
   });

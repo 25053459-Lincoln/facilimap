@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isIP } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { passwordHashPattern } from './password.js';
@@ -25,6 +26,26 @@ export function loadConfig(env = process.env) {
 
   const databasePath = env.DB_PATH ?? '../database/facilimap.db';
   if (!databasePath.trim()) throw new Error('DB_PATH must not be empty.');
+  const photoPath = env.PHOTO_DIR ?? '../private-uploads';
+  if (!photoPath.trim()) throw new Error('PHOTO_DIR must not be empty.');
+  const photoDirectory = path.resolve(backendDirectory, photoPath);
+  const frontendDirectory = path.resolve(backendDirectory, '../frontend');
+  const photoRelativeToFrontend = path.relative(frontendDirectory, photoDirectory);
+  if (!photoRelativeToFrontend || (!photoRelativeToFrontend.startsWith('..') && !path.isAbsolute(photoRelativeToFrontend))) {
+    throw new Error('PHOTO_DIR must be outside frontend/.');
+  }
+
+  // Trust only explicitly named reverse-proxy addresses/subnets, never all
+  // forwarded headers or an arbitrary number of proxy hops.
+  const trustedProxyIps = (env.TRUSTED_PROXY_IPS ?? '').split(',').map(value => value.trim()).filter(Boolean);
+  for (const address of trustedProxyIps) {
+    const [ip, prefix, extra] = address.split('/');
+    const version = isIP(ip);
+    if (!version || extra !== undefined || (prefix !== undefined &&
+      (!/^\d+$/.test(prefix) || Number(prefix) < 1 || Number(prefix) > (version === 4 ? 32 : 128)))) {
+      throw new Error('TRUSTED_PROXY_IPS must be comma-separated proxy IP addresses or CIDRs (never /0).');
+    }
+  }
 
   const email = (env.ADMIN_EMAIL ?? '').trim().toLowerCase();
   const password = env.ADMIN_PASSWORD ?? '';
@@ -56,6 +77,8 @@ export function loadConfig(env = process.env) {
     port,
     corsOrigin,
     databasePath: path.resolve(backendDirectory, databasePath),
+    photoDirectory,
+    trustedProxyIps,
     auth,
   });
 }

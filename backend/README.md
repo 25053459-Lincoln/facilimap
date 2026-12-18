@@ -573,3 +573,88 @@ views should hide inactive facilities by default is a separate product choice.
 
 This branch builds on T23. Merge the stacked PRs in order: T25 #20, T22 #21,
 T23 #22, then T24 into `dev` after review.
+
+## T31 — Report photo processing and private media
+
+T31 prepares the multipart photo handler for T32's `POST /api/reports` and
+exposes `GET /api/reports/:id/photo`. The accompanying T54 migration adds
+`ISSUE_REPORT.reporter_token_hash`, which must contain the lowercase hex SHA-256
+hash of the T36 UUID v4 reporter token. Run the T54 migration before starting
+the API with a pre-existing database. If an old table is used, photo reads fail
+closed with 503.
+
+T32 can call `parseReportMultipart(req, { directory: config.photoDirectory })`
+for `multipart/form-data`; it returns `{ fields, photo }`, where `photo` is null
+or `{ photoRef, mimeType, size }`. For JSON reports without a photo, T32 uses
+its normal JSON parser. `storeReportPhoto` accepts only JPEG/PNG bytes with a
+matching declared MIME type. The incoming file may be at most 5 MiB; the
+decoded image is re-encoded with no EXIF or other source metadata. Encoded
+output is also limited to 5 MiB. Invalid/spoofed/undecodable images return
+415; oversize input/output returns 413. Temporary files are removed on failure.
+T32 must call `removeReportPhoto(photo.photoRef, config.photoDirectory)` if its
+report validation/INSERT/transaction fails after multipart parsing, and store
+only `photo.photoRef` in `ISSUE_REPORT.photo_ref`. The directory defaults to
+`../private-uploads`, outside the frontend and ignored by git; use persistent,
+non-public storage in deployment. Never expose it via static middleware.
+
+For private reads, the requester supplies either `X-Reporter-Token: <the same
+UUID v4 token used to submit the report>` or `Authorization: Bearer <admin JWT>`.
+The former is hashed and compared to the stored owner hash; the latter uses
+T25's live admin session and current role check. A different reporter, absent
+photo, unknown ID, or missing file yields 404. Invalid admin JWTs yield 401;
+removed admin roles yield 403. Success streams JPEG/PNG with
+`Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+Clients should fetch this endpoint as a Blob with the relevant header, then
+revoke the object URL after displaying it (T38/T39). Do not put a token in a
+URL or a public `<img src>`.
+
+Run `npm ci && npm test` inside `backend/`, and
+`node --test database/test/*.test.cjs` from
+the repository root. Automated media tests use temporary databases and photo
+directories. T31 adds no report creation endpoint; T32 integrates this handler.
+
+## T32 — POST issue reports
+
+`POST /api/reports` accepts `application/json` without a photo or
+`multipart/form-data` with one optional `photo`. Pass the persistent T36 UUID v4
+in `X-Reporter-Token`; a missing or malformed token returns JSON 401. The raw
+token is never stored. The API stores its SHA-256 hash for T33 ownership checks.
+Set `pdpa_consent` to JSON `true` or multipart string `true`.
+
+Required fields are `description` (1–1000 characters), a valid reported pin
+(`latitude`/`longitude` as currently sent by T36, or
+`reported_lat`/`reported_lng`), and **either** a positive `facility_id` or a
+nonempty `custom_location` (max 200 characters). Do not submit both coordinate
+name pairs. Facility IDs must exist; `custom_location` may accompany a facility
+ID. The API writes `reported_lat`/`reported_lng`, `pending` status, optional
+private `photo_ref`, and a server timestamp. A 201 response contains
+`report_id`, submitted fields, `status`, `created_at`, and `has_photo`; it does
+not return the token hash or storage path. T33 can query by the hash of the
+same `X-Reporter-Token`, and T36 can display the returned `report_id`/`status`.
+
+Each Node process permits up to 30 attempts per IP and 10 per valid reporter
+token per 15 minutes; 429 includes `Retry-After`. Invalid-token attempts count
+against the IP limit. The default direct connection ignores forged
+`X-Forwarded-For`. Only when running behind a known reverse proxy, put its
+specific IP/CIDR in `TRUSTED_PROXY_IPS` in `backend/.env` and ensure that proxy
+overwrites forwarding headers. Never use a blanket `trust proxy: true`. In-memory
+limits reset after a Node restart and require shared storage if the deployment
+uses multiple Node processes.
+
+From the repository root, run `node database/seed.cjs` for a fresh DB, or back
+up and run `node database/migrate_t54.cjs` for an existing old DB. Then from
+`backend/` run `npm ci`, `npm test`, `npm start`. Example JSON request:
+
+```sh
+curl -i -X POST http://localhost:3000/api/reports \
+  -H "Content-Type: application/json" \
+  -H "X-Reporter-Token: <your-persistent-UUID-v4>" \
+  -d '{"facility_id":1012,"description":"Tap is broken","latitude":3.12835,"longitude":101.650219,"pdpa_consent":true}'
+```
+
+T36 currently sends `facility_id: null` for its General FCSIT option, but has
+no `custom_location` input. Its owner should add a location label and pass it
+as `custom_location` in JSON or multipart; until then, general reports return
+400. Linked facility reports work with the existing T36 payload. T36's
+reporter-token generator should also remove its `Math.random()` fallback so a
+security-sensitive token is never generated without a cryptographic source.

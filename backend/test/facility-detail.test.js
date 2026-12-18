@@ -44,7 +44,7 @@ test('detail preserves all list fields and nulls, and returns an object with zer
 test('report count includes every status only for this facility, without counting review events', async t => {
   const { db, get } = await fixture(t);
   const insert = db.prepare(`INSERT INTO ISSUE_REPORT
-    (reporter_user_id,facility_id,description,latitude,longitude,status,photo_ref)
+    (reporter_user_id,facility_id,description,reported_lat,reported_lng,status,photo_ref)
     VALUES ('test-user',?,'Private report',3,101,?,'private/photo.jpg')`);
   for (const status of ['pending','in_review','resolved','rejected']) insert.run(1001,status);
   insert.run(1002,'pending'); insert.run(null,'pending');

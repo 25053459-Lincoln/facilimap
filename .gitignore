@@ -34,6 +34,7 @@ env/
 # Uploaded media / runtime files
 uploads/
 backend/uploads/
+private-uploads/
 *.log
 
 # OS & Editor files

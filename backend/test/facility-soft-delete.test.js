@@ -46,7 +46,7 @@ async function fixture(t, { writer = true } = {}) {
 test('DELETE marks facility inactive, retains linked report and verification metadata, and can be repeated', async t => {
   const f = await fixture(t);
   f.writeDatabase.prepare(`INSERT INTO ISSUE_REPORT
-    (reporter_user_id, facility_id, description, latitude, longitude, status)
+    (reporter_user_id, facility_id, description, reported_lat, reported_lng, status)
     VALUES ('seed-test-user', 1012, 'Water dispenser issue', 3.12, 101.65, 'pending')`).run();
   const verified = await f.request('/api/admin/facilities/1012/verify', { method: 'POST' });
   assert.equal(verified.status, 200);
