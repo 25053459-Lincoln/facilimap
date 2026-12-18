@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { createAdminAuth } from './auth.js';
 import { createFacility, deactivateFacility, parseNewFacility, updateFacility, verifyFacility } from './admin-facilities.js';
+import { listAdminReports, parseAdminReportStatus } from './admin-reports.js';
 import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
 import { listMyReports } from './my-reports.js';
@@ -26,6 +27,11 @@ export function createApp(config, { database, writeDatabase } = {}) {
   }));
   // Login throttling runs before its JSON parser, including malformed attempts.
   app.use('/api/admin', auth.router);
+  app.get('/api/admin/reports', auth.requireAdmin, (req, res) => {
+    const status = parseAdminReportStatus(req.query);
+    if (!database) throw new HttpError(503, 'Database unavailable');
+    res.json(listAdminReports(database, status));
+  });
   app.post('/api/admin/facilities', auth.requireAdmin, express.json({ limit: '100kb' }), (req, res) => {
     if (!writeDatabase || !database) throw new HttpError(503, 'Database unavailable');
     if (!req.is('application/json')) throw new HttpError(415, 'Use application/json');
