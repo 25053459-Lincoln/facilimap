@@ -710,3 +710,25 @@ After configuring `backend/.env` and seeding or migrating the database, run
 with the returned Bearer token. A missing/invalid JWT returns 401; a revoked
 admin role returns 403. This branch builds on T33 and includes its prerequisite
 commits until they reach `dev`.
+
+## T35 — Admin report status transitions
+
+`PATCH /api/admin/reports/:id/status` requires a live T25 admin Bearer JWT and
+JSON `{ "status": "in_review" }` (also accepts the display label `Verified`).
+Only `pending` (Submitted) to `in_review` (Verified) or `rejected`, and
+`in_review` to `resolved` or `rejected` are allowed. Same-state, skipped, and
+final-state changes return JSON 409. Invalid IDs or input return 400; missing
+reports return 404. The authenticated JWT user ID, never a supplied actor ID,
+is recorded in `ADMIN_REVIEW_LOG`.
+
+The status update and audit insert run in one SQLite `BEGIN IMMEDIATE`
+transaction, with rollback if either fails. The response includes `report_id`,
+canonical `status`, and full ordered `review_logs` so T39 can update its queue
+without losing the audit history. A missing write connection returns 503.
+The admin route uses `Cache-Control: no-store`.
+
+Run `npm ci`, `npm test`, then `npm start` in `backend/` after seeding/migrating.
+With an admin JWT, submit a JSON PATCH to
+`/api/admin/reports/<id>/status`, then fetch `/api/admin/reports` to check the
+status and new log. This branch builds on T34; review and merge T32 #35,
+T33 #36 and T34 #37 before T35, then refresh its changed-file list.
