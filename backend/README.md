@@ -686,3 +686,27 @@ curl -i http://localhost:3000/api/reports/mine \
 
 T33 is based on T32. Review and merge the prerequisite T54/T31/T32 commits
 into `dev` before merging T33; compare the PR files after each merge.
+
+## T34 — Admin report queue
+
+`GET /api/admin/reports` requires a live T25 admin JWT in the `Authorization:
+Bearer <token>` header. The optional `?status=` filter accepts database values
+`pending`, `in_review`, `resolved`, `rejected` and the task's display labels
+`Submitted` (= pending) and `Verified` (= in_review), case-insensitively.
+Unknown or repeated parameters get JSON 400. Authentication is checked before
+report data is read. The response uses `Cache-Control: no-store`.
+
+The result is a newest-first JSON array. Its LEFT JOIN includes general reports
+whose `facility_id` is null. Each row includes facility name/building/floor,
+custom location, both `reported_lat`/`reported_lng` and legacy
+`latitude`/`longitude` coordinate names for T39, canonical status, timestamp,
+boolean `has_photo`, and ordered `review_logs` for T35. It does not expose
+`reporter_token_hash` or the private photo storage reference. T39 should fetch
+photos with its admin JWT via `GET /api/reports/:id/photo`.
+
+After configuring `backend/.env` and seeding or migrating the database, run
+`npm ci`, `npm test`, and `npm start` from `backend/`. Log in via
+`POST /api/admin/login`, then request `/api/admin/reports?status=Submitted`
+with the returned Bearer token. A missing/invalid JWT returns 401; a revoked
+admin role returns 403. This branch builds on T33 and includes its prerequisite
+commits until they reach `dev`.
