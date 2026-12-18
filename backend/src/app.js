@@ -6,6 +6,7 @@ import { listAdminReports, parseAdminReportStatus } from './admin-reports.js';
 import { errorHandler, HttpError, notFound } from './errors.js';
 import { listCategories } from './categories.js';
 import { listMyReports } from './my-reports.js';
+import { changeReportStatus, parseReportStatusChange } from './report-status.js';
 import { getFacilityById, listFacilities, parseFacilityFilters } from './facilities.js';
 import { isReportOwner, parseReportMultipart, readReportPhoto, removeReportPhoto } from './report-media.js';
 import { createReportLimiters, insertReport, parseReportInput, reporterToken } from './report-submission.js';
@@ -32,6 +33,20 @@ export function createApp(config, { database, writeDatabase } = {}) {
     if (!database) throw new HttpError(503, 'Database unavailable');
     res.json(listAdminReports(database, status));
   });
+  app.patch('/api/admin/reports/:id/status', auth.requireAdmin,
+    express.json({ limit: '100kb' }), (req, res) => {
+      const id = Number(req.params.id);
+      if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id) ||
+          Object.keys(req.query).length) throw new HttpError(400, 'Use a positive report ID without query parameters');
+      if (!req.is('application/json')) throw new HttpError(415, 'Use application/json');
+      const status = parseReportStatusChange(req.body);
+      if (!writeDatabase) throw new HttpError(503, 'Database unavailable');
+      const columns = writeDatabase.prepare('PRAGMA table_info(ISSUE_REPORT)').all();
+      if (!columns.some(column => column.name === 'reporter_token_hash')) {
+        throw new HttpError(503, 'T54 report migration required');
+      }
+      res.json(changeReportStatus(writeDatabase, id, status, req.auth.userId));
+    });
   app.post('/api/admin/facilities', auth.requireAdmin, express.json({ limit: '100kb' }), (req, res) => {
     if (!writeDatabase || !database) throw new HttpError(503, 'Database unavailable');
     if (!req.is('application/json')) throw new HttpError(415, 'Use application/json');
