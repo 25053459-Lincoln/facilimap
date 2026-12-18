@@ -27,6 +27,20 @@ The table names follow the repository README. The field names below are proposed
 - A report belongs to its submitting user and can reference a facility where applicable.
 - Each review event references one report and one administrator from `USER`. A report can have multiple review events. `ISSUE_REPORT` holds the current status and `ADMIN_REVIEW_LOG` records the changes.
 
+## T54 report migration handoff
+
+The current `dev` schema retains the T08 report model. This section records the target fields from T54 and the current T36/T37 form contract. Confirm final storage names, nullability, and backfill rules against the migration SQL before updating the table definitions above.
+
+| Concern | Current schema or form | T54 alignment |
+| --- | --- | --- |
+| Anonymous reporter | `ISSUE_REPORT.reporter_user_id` references `USER`. T36 sends an anonymous reporter identifier with the report request. | The planned `reporter_token_hash` represents the report's anonymous owner. Confirm the treatment of existing user-linked reports and how the original token is kept out of stored report data. |
+| Linked facility | `facility_id` is a nullable foreign key. T36 offers a facility selection and a general campus option. | Preserve existing facility links through the rebuild. Confirm how a general report is represented when `facility_id` is absent. |
+| Free-text location | The current report table has no `custom_location` column. | `custom_location` is planned for a reporter-supplied location label. Confirm which flows require it and the API field used to submit it. |
+| Reported coordinates | SQLite stores `latitude` and `longitude`. The form displays `reported_lat` and `reported_lng`; its submission client currently sends `latitude` and `longitude`. | Align the T54 coordinate columns and API mapping. Preserve the reporter's chosen pin, including when a linked facility has different stored coordinates. |
+| Report status and review history | The current report and review-log schema uses `pending`, `in_review`, `resolved`, and `rejected`. | Reconcile the stored values and historical review rows with the T35 workflow before documenting exact status mappings. |
+
+The D2 mapping remains `ISSUE_REPORT` and `ADMIN_REVIEW_LOG`. Verify that the migration retains report IDs and existing review-log links. Confirm that the final schema and API use the same coordinate and status names.
+
 ## Sources
 
 - Spirit Systems, *WIA2006 Task for Week 6*, “Diagram 0 DFD (Data Flow Diagram Level 0)”
