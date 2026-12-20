@@ -184,6 +184,8 @@ function getElements() {
       tokenBadge: document.getElementById('report-token-badge'),
       feedbackBanner: document.getElementById('report-feedback-banner'),
       facilitySelect: document.getElementById('report-facility-select'),
+      locationField: document.getElementById('report-location-field'),
+      customLocationInput: document.getElementById('report-custom-location'),
       descriptionInput: document.getElementById('report-description'),
       descCounter: document.getElementById('report-desc-counter'),
       latInput: document.getElementById('report-lat-input'),

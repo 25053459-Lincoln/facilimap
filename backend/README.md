@@ -89,11 +89,12 @@ Results are ordered by `facility_id` ascending. Filters combine with AND.
 | --- | --- | --- |
 | `category` | T07 icon key or positive integer category ID | Exact category match |
 | `q` | Up to 200 characters after trimming | Literal substring of name, building, floor and category name |
-| `status` | `operational`, `maintenance`, `inactive` | Exact lowercase status |
+| `status` | `operational`, `maintenance`, `inactive`, `all` | Exact lowercase status, or include every status |
 
-Omitted/blank filters are ignored; `category=all` and `status=all` are also ignored
-for frontend chips. Without a status filter, all statuses (including inactive)
-are returned. The client can choose a status explicitly. Unknown category IDs
+Omitted/blank category and keyword filters are ignored; `category=all` is
+unfiltered. Without `status`, inactive facilities are hidden from the public
+list. Use `status=all` to include every status (the admin table does this), or
+`status=inactive` to inspect only inactive facilities. Unknown category IDs
 return `[]`; unknown category keys, invalid statuses/IDs, repeated parameters,
 unknown parameter names, NUL or oversized keywords return JSON 400.
 SQLite's built-in `lower` is ASCII case-insensitive; non-ASCII text matches
@@ -566,10 +567,10 @@ T25 credentials in `backend/.env`, log in through `POST /api/admin/login`, and
 send DELETE with `Authorization: Bearer <access_token>`. Read
 `GET /api/facilities/<id>` afterwards to check `status: "inactive"` and the
 unchanged report count. Automated tests create temporary databases, so they
-do not edit your local seed file. T14's unfiltered list and T15's category
-counts still include inactive records; T27 should use the explicit
-`?status=operational` filter if its view must exclude them. Whether public
-views should hide inactive facilities by default is a separate product choice.
+do not edit your local seed file. T14's default public list and T15's category
+counts exclude inactive records; the admin table uses `?status=all` to retain
+them for management. The T21 detail endpoint still returns an inactive
+record by ID for existing links.
 
 This branch builds on T23. Merge the stacked PRs in order: T25 #20, T22 #21,
 T23 #22, then T24 into `dev` after review.

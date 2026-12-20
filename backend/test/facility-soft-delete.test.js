@@ -69,6 +69,12 @@ test('DELETE marks facility inactive, retains linked report and verification met
   assert.equal((await (await f.request('/api/facilities/1012', { auth: null })).json()).status, 'inactive');
   assert.equal((await (await f.request('/api/facilities?status=inactive', { auth: null })).json())
     .some(row => row.facility_id === 1012), true);
+  assert.equal((await (await f.request('/api/facilities', { auth: null })).json())
+    .some(row => row.facility_id === 1012), false);
+  assert.equal((await (await f.request('/api/facilities?status=all', { auth: null })).json())
+    .some(row => row.facility_id === 1012), true);
+  assert.equal((await (await f.request('/api/categories', { auth: null })).json())
+    .find(row => row.icon_key === 'water_dispenser').facility_count, 5);
 
   const again = await f.remove(1012);
   assert.equal(again.status, 200);

@@ -149,6 +149,13 @@ export function createReportFormController({
     els.tokenBadge.title = reportState.reporterToken;
   }
 
+  function syncLocationField() {
+    const general = !String(els.facilitySelect?.value ?? '').trim();
+    if (els.locationField) els.locationField.hidden = !general;
+    if (els.customLocationInput) els.customLocationInput.required = general;
+    updateSubmitState();
+  }
+
   function syncFacilityOptions() {
     const selectEl = els.facilitySelect;
     if (!selectEl || selectEl.options === undefined) return;
@@ -173,6 +180,7 @@ export function createReportFormController({
     ) {
       selectEl.value = currentValue;
     }
+    syncLocationField();
   }
 
   function getCoordinates() {
@@ -210,6 +218,7 @@ export function createReportFormController({
 
     if (els.facilitySelect && facility.facility_id != null) {
       els.facilitySelect.value = String(facility.facility_id);
+      syncLocationField();
     }
 
     const lat = Number(facility.latitude);
@@ -221,15 +230,13 @@ export function createReportFormController({
     }
   }
 
-  function clearPhoto({ keepError = false } = {}) {
+  function clearPhoto() {
     revokeActivePhotoUrl();
     reportState.selectedPhoto = null;
-    if (!keepError) {
-      reportState.hasPhotoError = false;
-      if (els.photoError) {
-        els.photoError.hidden = true;
-        els.photoError.textContent = '';
-      }
+    reportState.hasPhotoError = false;
+    if (els.photoError) {
+      els.photoError.hidden = true;
+      els.photoError.textContent = '';
     }
     if (els.photoInput) {
       els.photoInput.value = '';
@@ -240,18 +247,20 @@ export function createReportFormController({
     if (els.photoPreviewWrap) {
       els.photoPreviewWrap.hidden = true;
     }
+    if (els.photoClearBtn) els.photoClearBtn.hidden = true;
     updateSubmitState();
   }
 
   function handlePhotoChange(file) {
     const check = validateReportPhoto(file);
     if (!check.valid) {
-      clearPhoto({ keepError: true });
+      clearPhoto();
       reportState.hasPhotoError = true;
       if (els.photoError) {
         els.photoError.textContent = check.error;
         els.photoError.hidden = false;
       }
+      if (els.photoClearBtn) els.photoClearBtn.hidden = false;
       updateSubmitState();
       return false;
     }
@@ -284,17 +293,21 @@ export function createReportFormController({
     if (els.photoPreviewWrap) {
       els.photoPreviewWrap.hidden = false;
     }
+    if (els.photoClearBtn) els.photoClearBtn.hidden = false;
 
     updateSubmitState();
     return true;
   }
 
   function isFormValid() {
-    const desc = String(els.descriptionInput?.value ?? '')
-      .replaceAll('\0', '')
-      .trim();
-    if (!desc || desc.length > MAX_REPORT_DESCRIPTION_LENGTH) {
+    const desc = String(els.descriptionInput?.value ?? '').trim();
+    if (!desc || desc.length > MAX_REPORT_DESCRIPTION_LENGTH || /[\u0000-\u001f\u007f]/.test(desc)) {
       return false;
+    }
+
+    if (!String(els.facilitySelect?.value ?? '').trim()) {
+      const location = String(els.customLocationInput?.value ?? '').trim();
+      if (!location || location.length > 200 || /[\u0000-\u001f\u007f]/.test(location)) return false;
     }
 
     const lat = Number(els.latInput?.value);
@@ -345,7 +358,7 @@ export function createReportFormController({
         const statusText = escapeHtml(item.status || 'pending');
         const target = item.facility_id
           ? `Facility #${escapeHtml(item.facility_id)}`
-          : 'General FCSIT';
+          : escapeHtml(item.custom_location || 'General FCSIT');
         return `
           <li class="report-receipt-item">
             <div class="report-receipt-top">
@@ -368,6 +381,7 @@ export function createReportFormController({
 
     const reportInput = {
       facility_id: els.facilitySelect?.value || null,
+      custom_location: !els.facilitySelect?.value ? els.customLocationInput?.value ?? '' : undefined,
       description: els.descriptionInput?.value ?? '',
       latitude: els.latInput?.value,
       longitude: els.lngInput?.value,
@@ -391,6 +405,7 @@ export function createReportFormController({
           report_id: result.report_id ?? result.id ?? null,
           status: result.status ?? 'pending',
           facility_id: reportInput.facility_id,
+          custom_location: reportInput.custom_location,
           description: String(reportInput.description).trim(),
         },
         ...reportState.receipts,
@@ -398,6 +413,7 @@ export function createReportFormController({
 
       renderReceipts();
       if (els.descriptionInput) els.descriptionInput.value = '';
+      if (els.customLocationInput && !reportInput.facility_id) els.customLocationInput.value = '';
       if (els.pdpaConsent) els.pdpaConsent.checked = false;
       clearPhoto();
       setBanner(
@@ -460,6 +476,7 @@ export function createReportFormController({
   renderReceipts();
 
   els.facilitySelect?.addEventListener?.('change', () => {
+    syncLocationField();
     const selectedId = String(els.facilitySelect.value ?? '').trim();
     if (!selectedId) return;
     const target = (getFacilities() || []).find(
@@ -485,6 +502,7 @@ export function createReportFormController({
   }
 
   els.descriptionInput?.addEventListener?.('input', () => updateSubmitState());
+  els.customLocationInput?.addEventListener?.('input', () => updateSubmitState());
   els.latInput?.addEventListener?.('input', handleManualCoordInput);
   els.lngInput?.addEventListener?.('input', handleManualCoordInput);
   els.pdpaConsent?.addEventListener?.('change', () => updateSubmitState());

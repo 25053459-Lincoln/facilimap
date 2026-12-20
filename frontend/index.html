@@ -345,6 +345,12 @@
               </select>
             </div>
 
+            <div id="report-location-field" class="form-field">
+              <label for="report-custom-location">Location in FCSIT Area <span aria-hidden="true">*</span></label>
+              <input id="report-custom-location" class="admin-input" type="text" maxlength="200"
+                placeholder="e.g., Block B Level 2 corridor" required />
+            </div>
+
             <div class="form-field">
               <div class="report-label-row">
                 <label for="report-description">Issue Description <span aria-hidden="true">*</span></label>
@@ -418,9 +424,9 @@
                   <img id="report-photo-preview-img" class="photo-preview-thumb" alt="Selected issue photo preview" />
                   <div class="photo-preview-info">
                     <span id="report-photo-meta" class="photo-preview-meta"></span>
-                    <button id="btn-report-photo-clear" type="button" class="btn btn-secondary btn-xs">Remove Photo</button>
                   </div>
                 </div>
+                <button id="btn-report-photo-clear" type="button" class="btn btn-secondary btn-xs" hidden>Remove Photo</button>
               </div>
             </div>
 

@@ -359,7 +359,6 @@ export function createAdminReviewQueue({
         baseUrl: apiBaseUrl,
         token,
         reportId: report.report_id,
-        photoRef: report.photo_ref || '',
         signal: controller.signal,
       });
 

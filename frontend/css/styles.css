@@ -1455,6 +1455,14 @@ a:focus-visible {
     justify-content: center;
   }
 
+  /* Keep the 3D floorplan's bottom Controls button fully tappable. */
+  .map-stage:has(.map-3d-stage:not([hidden])) .fab-report-btn {
+    top: 56px;
+    left: 12px;
+    right: auto;
+    bottom: auto;
+  }
+
   .fab-label {
     display: none;
   }

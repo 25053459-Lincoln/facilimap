@@ -518,7 +518,7 @@ export function createAdminDashboard({
       els.refreshBtn.textContent = 'Refreshing...';
     }
     try {
-      const records = await fetchFacilities({ baseUrl: apiBaseUrl });
+      const records = await fetchFacilities({ baseUrl: apiBaseUrl, status: 'all' });
       adminState.facilities = records;
       adminState.dataSource = 'api';
     } catch {

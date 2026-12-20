@@ -32,3 +32,15 @@ Or with Python:
 python -m http.server 5173 --directory frontend
 ```
 Then open `http://localhost:5173`.
+
+## T47 QA fixes
+
+With the seeded backend running, confirm the public list and 3D pins omit an
+inactive facility while the admin table includes it. A general area report
+requires a location label; selecting an invalid photo shows an error and a
+working **Remove Photo** button. Admin review photos load through
+`GET /api/reports/:id/photo` with the admin bearer token. On a 375px screen,
+the map's Report button leaves the 3D Controls button tappable.
+
+Run `node --test frontend/test/*.test.mjs` at the repository root for the
+automated frontend checks; visually verify the 375px layout in a browser.

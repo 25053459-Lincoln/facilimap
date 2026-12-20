@@ -330,9 +330,10 @@ function getApiCategoryKey(apiFacility) {
  *
  * @param {Array<object>} staticNodes
  * @param {Array<object>} apiFacilities
+ * @param {{ authoritative?: boolean }} options Treat a successful public API response as the visible set.
  * @returns {{ nodes: Array<object>, linkedCount: number, totalStatic: number }}
  */
-export function mergeLiveFacilityStatuses(staticNodes = STATIC_3D_FACILITY_NODES, apiFacilities = []) {
+export function mergeLiveFacilityStatuses(staticNodes = STATIC_3D_FACILITY_NODES, apiFacilities = [], { authoritative = false } = {}) {
   const apiList = Array.isArray(apiFacilities) ? apiFacilities : [];
   const byFacilityId = new Map();
   const bySeedId = new Map();
@@ -355,7 +356,8 @@ export function mergeLiveFacilityStatuses(staticNodes = STATIC_3D_FACILITY_NODES
   }
 
   let linkedCount = 0;
-  const nodes = (Array.isArray(staticNodes) ? staticNodes : []).map((node) => {
+  const staticList = Array.isArray(staticNodes) ? staticNodes : [];
+  const nodes = staticList.map((node) => {
     const numId = Number(node.facility_id);
     const matchById = Number.isFinite(numId) ? byFacilityId.get(numId) : null;
     const matchBySeed = node.seedId ? bySeedId.get(node.seedId) : null;
@@ -363,6 +365,7 @@ export function mergeLiveFacilityStatuses(staticNodes = STATIC_3D_FACILITY_NODES
     const matched = matchById || matchBySeed || byNameCategory.get(fallbackKey) || null;
 
     if (!matched) {
+      if (authoritative) return null;
       return {
         ...node,
         id: node.seedId ?? `f-${node.facility_id}`,
@@ -387,12 +390,12 @@ export function mergeLiveFacilityStatuses(staticNodes = STATIC_3D_FACILITY_NODES
       last_verified_at: matched.last_verified_at ?? null,
       sample: true,
     };
-  });
+  }).filter(Boolean);
 
   return {
     nodes,
     linkedCount,
-    totalStatic: nodes.length,
+    totalStatic: staticList.length,
   };
 }
 

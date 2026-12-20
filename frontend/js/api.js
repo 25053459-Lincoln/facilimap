@@ -10,7 +10,7 @@ export const MAX_REPORT_PHOTO_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_REPORT_PHOTO_TYPES = Object.freeze(['image/jpeg', 'image/png']);
 export const REPORT_STATUSES = Object.freeze(['pending', 'in_review', 'resolved', 'rejected']);
 export const REPORT_STATUS_TRANSITIONS = Object.freeze({
-  pending: Object.freeze(['in_review', 'resolved', 'rejected']),
+  pending: Object.freeze(['in_review', 'rejected']),
   in_review: Object.freeze(['resolved', 'rejected']),
   resolved: Object.freeze([]),
   rejected: Object.freeze([]),
@@ -117,7 +117,7 @@ export function sanitizeSearchQuery(query) {
     .slice(0, MAX_SEARCH_QUERY_LENGTH);
 }
 
-export function buildFacilitiesUrl(baseUrl, { q = '', category = 'all', status = 'all' } = {}) {
+export function buildFacilitiesUrl(baseUrl, { q = '', category = 'all', status = '' } = {}) {
   const normalizedBase = normalizeBaseUrl(baseUrl);
   const params = new URLSearchParams();
 
@@ -132,7 +132,7 @@ export function buildFacilitiesUrl(baseUrl, { q = '', category = 'all', status =
   }
 
   const cleanStatus = String(status ?? '').trim().toLowerCase();
-  if (cleanStatus && cleanStatus !== 'all') {
+  if (cleanStatus) {
     params.set('status', cleanStatus);
   }
 
@@ -144,7 +144,7 @@ export async function fetchFacilities({
   baseUrl,
   q = '',
   category = 'all',
-  status = 'all',
+  status = '',
   signal,
 } = {}) {
   const url = buildFacilitiesUrl(baseUrl, { q, category, status });
@@ -464,16 +464,20 @@ export function buildReportPayload(input = {}) {
   }
 
   const description = String(input.description ?? '')
-    .replaceAll('\0', '')
     .trim();
 
-  if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH) {
+  if (!description || description.length > MAX_REPORT_DESCRIPTION_LENGTH || CONTROL_CHAR_REGEX.test(description)) {
     throw new Error(`Issue description is required (1–${MAX_REPORT_DESCRIPTION_LENGTH} characters).`);
   }
 
   let facilityId = null;
   if (input.facility_id !== undefined && input.facility_id !== null && String(input.facility_id).trim() !== '') {
     facilityId = Number(validateFacilityId(input.facility_id));
+  }
+
+  const customLocation = facilityId === null ? String(input.custom_location ?? '').trim() : null;
+  if (facilityId === null && (!customLocation || customLocation.length > 200 || CONTROL_CHAR_REGEX.test(customLocation))) {
+    throw new Error('Provide a FCSIT location label (1–200 characters, no control characters).');
   }
 
   const { lat, lng } = validateCoordinates(
@@ -487,6 +491,7 @@ export function buildReportPayload(input = {}) {
 
   return {
     facility_id: facilityId,
+    ...(customLocation ? { custom_location: customLocation } : {}),
     description,
     latitude: lat,
     longitude: lng,
@@ -521,6 +526,8 @@ export async function submitIssueReport({
     formData.append('pdpa_consent', 'true');
     if (payload.facility_id !== null) {
       formData.append('facility_id', String(payload.facility_id));
+    } else {
+      formData.append('custom_location', payload.custom_location);
     }
     formData.append('photo', photoCheck.file);
     body = formData;
@@ -568,33 +575,8 @@ export function buildAdminReportStatusUrl(baseUrl, reportId) {
   return `${normalizeBaseUrl(baseUrl)}/admin/reports/${idText}/status`;
 }
 
-export function buildAdminReportPhotoUrl(baseUrl, { reportId, photoRef = '' } = {}) {
-  const normalizedBase = normalizeBaseUrl(baseUrl);
-  const idText = validateReportId(reportId);
-  const cleanRef = String(photoRef ?? '').trim();
-
-  if (cleanRef.startsWith('/api/')) {
-    try {
-      const parsedBase = new URL(normalizedBase);
-      return `${parsedBase.origin}${cleanRef}`;
-    } catch {
-      return cleanRef;
-    }
-  }
-
-  if (/^https?:\/\//i.test(cleanRef)) {
-    try {
-      const parsedBase = new URL(normalizedBase);
-      const parsedRef = new URL(cleanRef);
-      if (parsedRef.origin === parsedBase.origin) {
-        return parsedRef.href;
-      }
-    } catch {
-      // Fall back to canonical backend media endpoint on invalid URL.
-    }
-  }
-
-  return `${normalizedBase}/admin/reports/${idText}/photo`;
+export function buildAdminReportPhotoUrl(baseUrl, { reportId } = {}) {
+  return `${normalizeBaseUrl(baseUrl)}/reports/${validateReportId(reportId)}/photo`;
 }
 
 export async function fetchAdminReports({ baseUrl, token, status = 'all', signal } = {}) {
@@ -641,11 +623,10 @@ export async function fetchAdminReportPhotoBlob({
   baseUrl,
   token,
   reportId,
-  photoRef = '',
   signal,
 } = {}) {
   const cleanToken = requireAuthToken(token);
-  const url = buildAdminReportPhotoUrl(baseUrl, { reportId, photoRef });
+  const url = buildAdminReportPhotoUrl(baseUrl, { reportId });
   const response = await fetch(url, {
     method: 'GET',
     headers: {

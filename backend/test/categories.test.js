@@ -46,11 +46,12 @@ test('empty categories are retained, empty database returns an empty array', asy
   db.exec("INSERT INTO CATEGORY VALUES (42,'Empty category','future_icon')");
   assert.deepEqual((await get()).body,[{category_id:42,name:'Empty category',icon_key:'future_icon',facility_count:0}]);
 });
-test('counts reflect database updates and include every facility status', async t => {
+test('counts reflect database updates and exclude inactive while retaining empty categories', async t => {
   const { db, get } = await fixture(t);
   db.exec("UPDATE FACILITY SET status='inactive' WHERE facility_id=1; UPDATE FACILITY SET status='maintenance' WHERE facility_id=2");
-  assert.equal((await get()).body.reduce((sum, row) => sum + row.facility_count, 0),14);
-  assert.equal((await get()).body.find(x=>x.category_id===3).facility_count,7);
+  assert.equal((await get()).body.reduce((sum, row) => sum + row.facility_count, 0),13);
+  assert.equal((await get()).body.find(x=>x.category_id===1).facility_count,1);
+  assert.equal((await get()).body.find(x=>x.category_id===3).facility_count,6);
   db.exec('DELETE FROM FACILITY WHERE category_id=3');
   assert.equal((await get()).body.find(x=>x.category_id===3).facility_count,0);
   db.exec("UPDATE CATEGORY SET name='Water stations' WHERE category_id=2");

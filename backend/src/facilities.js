@@ -23,7 +23,7 @@ export function parseFacilityFilters(query) {
   }
   if (q.length > 200) throw new Error('q must be at most 200 characters.');
   if (q.includes('\0')) throw new Error('q must not contain a null character.');
-  return { category: category === 'all' ? '' : category, q, status: status === 'all' ? '' : status };
+  return { category: category === 'all' ? '' : category, q, status };
 }
 
 export function listFacilities(db, { category, q, status }) {
@@ -33,7 +33,8 @@ export function listFacilities(db, { category, q, status }) {
     where.push(/^\d+$/.test(category) ? 'f.category_id = ?' : 'c.icon_key = ?');
     values.push(/^\d+$/.test(category) ? Number(category) : category);
   }
-  if (status) { where.push('f.status = ?'); values.push(status); }
+  if (status && status !== 'all') { where.push('f.status = ?'); values.push(status); }
+  else if (!status) where.push("f.status != 'inactive'");
   if (q) {
     // Same searchable fields as the T17 frontend. Literal substring, not LIKE.
     where.push("instr(lower(f.name || ' ' || coalesce(f.building, '') || ' ' || coalesce(f.floor, '') || ' ' || c.name), lower(?)) > 0");

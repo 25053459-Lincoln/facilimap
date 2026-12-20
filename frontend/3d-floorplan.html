@@ -2006,16 +2006,16 @@
 
     function applyLiveFacilities(apiRows) {
       const userPins = facilities.filter(f => !f.sample);
-      const { nodes, linkedCount, totalStatic } = mergeLiveFacilityStatuses(STATIC_3D_FACILITY_NODES, apiRows);
+      const { nodes, linkedCount, totalStatic } = mergeLiveFacilityStatuses(
+        STATIC_3D_FACILITY_NODES, apiRows, { authoritative: true }
+      );
       liveLinkedCount = linkedCount;
 
       facilities.length = 0;
       nodes.forEach(n => facilities.push({ ...n }));
       userPins.forEach(u => facilities.push(u));
 
-      statusLinkBadge.textContent = linkedCount > 0
-        ? `${linkedCount}/${totalStatic} live-linked`
-        : `${totalStatic} static pins`;
+      statusLinkBadge.textContent = `${linkedCount}/${totalStatic} live-linked`;
 
       refreshDestinationOptions();
       rebuildPins();
@@ -2031,7 +2031,7 @@
         if (!res.ok) return;
         const payload = await res.json();
         const rows = Array.isArray(payload) ? payload : payload?.data;
-        if (Array.isArray(rows) && rows.length) {
+        if (Array.isArray(rows)) {
           applyLiveFacilities(rows);
         }
       } catch {
