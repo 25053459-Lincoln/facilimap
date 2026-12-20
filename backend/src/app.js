@@ -157,32 +157,30 @@ export function createApp(config, { database, writeDatabase } = {}) {
   });
 
   app.get('/api/facilities', (req, res) => {
-    let filters;
-    try { filters = parseFacilityFilters(req.query); }
-    catch (error) { return res.status(400).json({ error: error.message }); }
-    if (!database) return res.status(503).json({ error: 'Database unavailable' });
+    const filters = parseFacilityFilters(req.query);
+    if (!database) throw new HttpError(503, 'Database unavailable');
     return res.json(listFacilities(database, filters));
   });
 
   app.get('/api/facilities/:id', (req, res) => {
     const id = Number(req.params.id);
     if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
-      return res.status(400).json({ error: 'id must be a positive safe integer without leading zeros.' });
+      throw new HttpError(400, 'id must be a positive safe integer without leading zeros.');
     }
     if (Object.keys(req.query).length) {
-      return res.status(400).json({ error: 'This endpoint does not accept query parameters.' });
+      throw new HttpError(400, 'This endpoint does not accept query parameters.');
     }
-    if (!database) return res.status(503).json({ error: 'Database unavailable' });
+    if (!database) throw new HttpError(503, 'Database unavailable');
     const facility = getFacilityById(database, id);
-    if (!facility) return res.status(404).json({ error: 'Facility not found' });
+    if (!facility) throw new HttpError(404, 'Facility not found');
     return res.json(facility);
   });
 
   app.get('/api/categories', (req, res) => {
     if (Object.keys(req.query).length) {
-      return res.status(400).json({ error: 'This endpoint does not accept query parameters.' });
+      throw new HttpError(400, 'This endpoint does not accept query parameters.');
     }
-    if (!database) return res.status(503).json({ error: 'Database unavailable' });
+    if (!database) throw new HttpError(503, 'Database unavailable');
     return res.json(listCategories(database));
   });
 

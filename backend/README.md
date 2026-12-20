@@ -732,3 +732,42 @@ With an admin JWT, submit a JSON PATCH to
 `/api/admin/reports/<id>/status`, then fetch `/api/admin/reports` to check the
 status and new log. This branch builds on T34; review and merge T32 #35,
 T33 #36 and T34 #37 before T35, then refresh its changed-file list.
+
+## T43 — API errors and input sanitization
+
+All API failures use a JSON object with one `error` string and an appropriate
+HTTP status: 400 for invalid fields/JSON, 401 for missing or invalid credentials,
+403 for a valid credential without admin permission, 404 for unknown resources
+or another reporter's photo, 409 for invalid report status transitions, 413
+for oversized bodies/photos, 415 for unsupported content/photo types, 429 for
+rate limits, and a generic 500 for unexpected server/SQLite errors. The API
+also uses 503 when its configured database or required migration is unavailable.
+Errors carry `Cache-Control: no-store`; private report responses retain
+`private, no-store`, including errors. Internal paths, SQL messages, stack
+traces and credentials must not appear in responses.
+
+Text inputs for facility records, report descriptions/locations and facility
+keyword search reject ASCII control characters (including NUL, newline and
+DEL). Printable Unicode is allowed. Existing field length, enum and SQL
+parameter binding checks still apply. The shared error handler is the only
+place that formats exceptions; public facility routes now pass validation and
+database exceptions through it. This keeps T46 QA responses consistent.
+
+From the repository root, check the database suite; from `backend/`, install
+locked dependencies and run the API suite:
+
+```sh
+node --test database/test/*.test.cjs
+cd backend
+npm ci
+npm test
+```
+
+With a seeded database, run `npm start` from `backend/` and try a valid
+`/api/facilities`, `/api/categories`, and malformed
+`/api/facilities?q=bad%0A`. The malformed request should be 400 JSON; an
+unexpected database failure must instead be 500 with a generic message.
+For T46, also check admin 401/403/429, report 409/413/415 and private photo
+404 against the existing route tests. Tests use temporary databases and do
+not alter the local seeded file. No database migration or new dependency is
+required for T43.

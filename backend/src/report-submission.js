@@ -1,6 +1,7 @@
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { HttpError } from './errors.js';
 import { hashReporterToken } from './report-media.js';
+import { hasControlCharacters } from './input.js';
 
 const allowedFields = new Set(['facility_id', 'custom_location', 'description',
   'latitude', 'longitude', 'reported_lat', 'reported_lng', 'pdpa_consent']);
@@ -59,7 +60,7 @@ export function parseReportInput(body, { multipart = false } = {}) {
   let customLocation = null;
   if (body.custom_location !== undefined && body.custom_location !== null) {
     if (typeof body.custom_location !== 'string' ||
-        /[\u0000-\u001f\u007f]/.test(body.custom_location)) {
+        hasControlCharacters(body.custom_location)) {
       throw new HttpError(400, 'Invalid custom_location');
     }
     customLocation = body.custom_location.trim() || null;
@@ -67,7 +68,7 @@ export function parseReportInput(body, { multipart = false } = {}) {
   }
   if (!facilityId && !customLocation) throw new HttpError(400, 'Provide facility_id or custom_location');
   if (typeof body.description !== 'string' || !body.description.trim() ||
-      body.description.trim().length > 1000 || body.description.includes('\0')) {
+      body.description.trim().length > 1000 || hasControlCharacters(body.description)) {
     throw new HttpError(400, 'Description must be 1–1000 characters');
   }
   const hasLegacy = body.latitude !== undefined || body.longitude !== undefined;

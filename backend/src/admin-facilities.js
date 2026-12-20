@@ -1,18 +1,16 @@
 import { HttpError } from './errors.js';
 import { getFacilityById } from './facilities.js';
+import { hasControlCharacters } from './input.js';
 
 const fields = ['category_id', 'name', 'building', 'floor', 'latitude', 'longitude', 'opening_hours', 'status'];
 const statuses = new Set(['operational', 'maintenance', 'inactive']);
 
 function optionalText(value, label) {
   if (value === undefined || value === null) return null;
-  if (typeof value !== 'string' || value.length > 200 || value.includes('\0')) {
+  if (typeof value !== 'string' || value.length > 200 || hasControlCharacters(value)) {
     throw new HttpError(400, `${label} must be text of at most 200 characters or null`);
   }
   const trimmed = value.trim();
-  if (trimmed && /[\u0000-\u001f\u007f]/.test(trimmed)) {
-    throw new HttpError(400, `${label} contains control characters`);
-  }
   return trimmed || null;
 }
 
@@ -26,7 +24,7 @@ export function parseNewFacility(body) {
     throw new HttpError(400, 'category_id must be a positive integer');
   }
   if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 200 ||
-      /[\u0000-\u001f\u007f]/.test(body.name)) {
+      hasControlCharacters(body.name)) {
     throw new HttpError(400, 'name must be nonempty text of at most 200 characters');
   }
   for (const [name, minimum, maximum] of [['latitude', -90, 90], ['longitude', -180, 180]]) {

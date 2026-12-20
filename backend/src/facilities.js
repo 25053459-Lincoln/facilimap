@@ -1,3 +1,6 @@
+import { HttpError } from './errors.js';
+import { hasControlCharacters } from './input.js';
+
 const publicFacilityFields = `f.facility_id, f.category_id, c.name AS category_name,
     c.icon_key, f.name, f.building, f.floor, f.latitude, f.longitude,
     f.opening_hours, f.status, f.last_verified_at`;
@@ -8,21 +11,21 @@ const statuses = ['operational', 'maintenance', 'inactive'];
 export function parseFacilityFilters(query) {
   for (const [key, value] of Object.entries(query)) {
     if (!['category', 'q', 'status'].includes(key) || typeof value !== 'string') {
-      throw new Error('Use only category, q and status, each at most once.');
+      throw new HttpError(400, 'Use only category, q and status, each at most once.');
     }
+    if (hasControlCharacters(value)) throw new HttpError(400, `${key} must not contain control characters.`);
   }
   const category = (query.category ?? '').trim();
   const q = (query.q ?? '').trim();
   const status = (query.status ?? '').trim();
   const numericCategory = /^[1-9]\d*$/.test(category) && Number.isSafeInteger(Number(category));
   if (category && category !== 'all' && !categoryKeys.includes(category) && !numericCategory) {
-    throw new Error('category must be a positive category ID, a T07 icon key, or all.');
+    throw new HttpError(400, 'category must be a positive category ID, a T07 icon key, or all.');
   }
   if (status && status !== 'all' && !statuses.includes(status)) {
-    throw new Error('status must be operational, maintenance, inactive, or all.');
+    throw new HttpError(400, 'status must be operational, maintenance, inactive, or all.');
   }
-  if (q.length > 200) throw new Error('q must be at most 200 characters.');
-  if (q.includes('\0')) throw new Error('q must not contain a null character.');
+  if (q.length > 200) throw new HttpError(400, 'q must be at most 200 characters.');
   return { category: category === 'all' ? '' : category, q, status: status === 'all' ? '' : status };
 }
 
