@@ -114,14 +114,14 @@
       left: 0;
       top: 0;
       will-change: transform;
-      padding: 3px 7px;
+      padding: 2px 6px;
       border-radius: 6px;
       background: rgba(255, 255, 255, 0.94);
       border: 1px solid rgba(15, 23, 42, 0.16);
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
       text-align: center;
       white-space: nowrap;
-      line-height: 1.15;
+      line-height: 1.12;
     }
     .room-pill.ctx {
       background: rgba(239, 246, 255, 0.95);
@@ -133,9 +133,9 @@
       padding: 4px 10px;
       box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
     }
-    .room-pill .rn { display: block; font-size: 10.5px; font-weight: 700; color: #0f172a; }
+    .room-pill .rn { display: block; font-size: 9.5px; font-weight: 700; color: #0f172a; }
     .room-pill.sky .rn { font-size: 12px; }
-    .room-pill .rc { display: block; font-size: 9px; font-weight: 600; color: #475569; letter-spacing: 0.03em; }
+    .room-pill .rc { display: block; font-size: 8.5px; font-weight: 600; color: #475569; letter-spacing: 0.03em; }
     .hover-tooltip {
       position: fixed;
       left: 0;
@@ -148,11 +148,11 @@
 
     .left-panel {
       position: absolute;
-      top: 14px;
+      top: 62px;
       left: 14px;
       width: 326px;
-      max-height: calc(100vh - 28px);
-      max-height: calc(100dvh - 28px);
+      max-height: calc(100vh - 76px);
+      max-height: calc(100dvh - 76px);
       overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border-subtle);
@@ -166,6 +166,19 @@
       touch-action: auto;
       scrollbar-width: thin;
       scrollbar-color: var(--border) transparent;
+    }
+    .left-panel.collapsed {
+      width: auto;
+      padding: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      overflow: visible;
+    }
+    .left-panel.collapsed .panel-body,
+    .left-panel.collapsed .panel-title,
+    .left-panel.collapsed .panel-badge {
+      display: none;
     }
     .panel-header {
       display: flex;
@@ -185,12 +198,20 @@
       font-weight: 500;
     }
     .panel-toggle-btn {
-      display: none;
+      display: inline-flex;
       align-items: center;
-      gap: 4px;
-      min-height: 36px;
-      padding: 6px 10px;
+      gap: 5px;
+      min-height: 34px;
+      padding: 6px 12px;
       font-weight: 600;
+    }
+    .left-panel.collapsed .panel-toggle-btn {
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-weight: 700;
+      box-shadow: var(--shadow-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
     }
     .panel-body {
       display: flex;
@@ -613,12 +634,12 @@
   <main id="viewportWrap">
     <div id="labelsOverlay" aria-hidden="true"></div>
 
-    <aside id="leftPanel" class="left-panel" aria-label="Floorplan, facility pins, and 3D routing controls">
+    <aside id="leftPanel" class="left-panel collapsed" aria-label="Floorplan, facility pins, and 3D routing controls">
       <div class="panel-header">
         <h1 class="panel-title">FaciliMap · FCSIT 3D</h1>
         <span id="statusLinkBadge" class="panel-badge">14 static pins</span>
-        <button id="panelToggleBtn" class="panel-toggle-btn" type="button" aria-expanded="true" aria-controls="panelBody">
-          Hide
+        <button id="panelToggleBtn" class="panel-toggle-btn" type="button" aria-expanded="false" aria-controls="panelBody">
+          3D Controls
         </button>
       </div>
 
@@ -1166,7 +1187,7 @@
     syncSceneBackground();
 
     const camera = new THREE.PerspectiveCamera(38, wrap.clientWidth / wrap.clientHeight, 0.5, 500);
-    camera.position.set(-8, 44, 80);
+    camera.position.set(-2, 42, 78);
 
     let renderer;
     try {
@@ -1189,7 +1210,7 @@
     wrap.insertBefore(renderer.domElement, labelsOverlay);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(-6, 3.5, 25);
+    controls.target.set(-2, 3.5, 25);
     controls.enableDamping = !reducedMotionQuery.matches;
     controls.dampingFactor = 0.08;
     controls.enableRotate = true;
@@ -1769,6 +1790,18 @@
       });
     }
 
+    const KEY_ROOM_CODES = new Set([
+      'DK1', 'DK2', 'MM1', 'MM2', 'MM3', 'MM4', 'MM5', 'MM6', 'MM7', 'MM8', 'ML',
+      'CCNA', 'CTRL', 'BT1', 'BT2', 'BT3', 'BT4', 'BT5', 'BK1', 'BK2',
+      'BS1', 'BS2', 'BS3', 'SL1', 'SL2', 'MR', 'PONDOK', 'CUBE', 'LOUNGE', 'PG LOUNGE',
+      'SURAU-L', 'SURAU-M', 'A1 ENTRY', 'B1 ENTRY', 'A-CORE', 'B-CORE', 'B-LIFT',
+      'A-WEST', 'A-EAST', 'B-NW', 'B-EAST',
+    ]);
+    function isKeyRoomLabel(r) {
+      if (r.isVoid) return false;
+      return r.kind === 'toilet' || KEY_ROOM_CODES.has(r.code);
+    }
+
     function buildScene() {
       Object.values(floorGroups).forEach(g => scene.remove(g));
       while (bridgeGroup.children.length) bridgeGroup.remove(bridgeGroup.children[0]);
@@ -1859,11 +1892,13 @@
 
         fl.rooms.forEach(r => {
           addRoomGeometry(g, r, fl, fk);
+          if (!isKeyRoomLabel(r)) return;
           const [cx, cz] = computeRoomCenterWorld(r, fl.origin);
           const div = makeRoomPill(r.name, r.code);
           labelItems.push({
             fk,
-            priority: r.major ? 2 : 1,
+            isKeyRoom: true,
+            priority: r.major ? 3 : 2,
             div,
             localPos: new THREE.Vector3(cx, WALL_HEIGHT + 0.55, cz),
           });
@@ -2225,11 +2260,9 @@
     function setPanelCollapsed(collapsed) {
       leftPanel.classList.toggle('collapsed', collapsed);
       panelToggleBtn.setAttribute('aria-expanded', String(!collapsed));
-      panelToggleBtn.textContent = collapsed ? 'Controls' : 'Hide';
+      panelToggleBtn.textContent = collapsed ? '3D Controls' : 'Hide';
     }
-    if (window.matchMedia('(max-width: 768px)').matches) {
-      setPanelCollapsed(true);
-    }
+    setPanelCollapsed(true);
     panelToggleBtn.addEventListener('click', () => {
       setPanelCollapsed(!leftPanel.classList.contains('collapsed'));
     });
@@ -2547,11 +2580,11 @@
       mTop.classList.toggle('active', isTop);
       mTop.setAttribute('aria-pressed', String(isTop));
       if (isTop) {
-        camera.position.set(-4, 108, 25.1);
-        controls.target.set(-4, 3.5, 25);
+        camera.position.set(-2, 106, 25.1);
+        controls.target.set(-2, 3.5, 25);
       } else {
-        camera.position.set(-8, 44, 80);
-        controls.target.set(-6, 3.5, 25);
+        camera.position.set(-2, 42, 78);
+        controls.target.set(-2, 3.5, 25);
       }
       controls.update();
       labelsDirty = true;
@@ -2711,15 +2744,18 @@
       if (!labelsDirty) return;
       labelsDirty = false;
       const w = wrap.clientWidth, h = wrap.clientHeight;
+      const isOverview = floorFilter === 'ALL';
       const candidates = [];
       labelItems.forEach(item => {
         const visible = item.skyBlock
-          ? (floorFilter === 'ALL' || floorFilter.startsWith(item.skyBlock))
-          : item.bridgeFks
-            ? (showAllLabels && (floorFilter === 'ALL' || item.bridgeFks.includes(floorFilter)))
-            : item.alwaysShow
-              ? contextGroup.visible
-              : (showAllLabels && (item.isCtx ? contextGroup.visible : (floorFilter === 'ALL' || floorFilter === item.fk)));
+          ? (isOverview || floorFilter.startsWith(item.skyBlock))
+          : item.isCtx
+            ? (showAllLabels && contextGroup.visible)
+            : isOverview
+              ? false
+              : item.bridgeFks
+                ? (showAllLabels && item.bridgeFks.includes(floorFilter))
+                : (showAllLabels && item.isKeyRoom && floorFilter === item.fk);
         if (!visible) {
           item.div.style.display = 'none';
           return;
@@ -2744,8 +2780,8 @@
       // De-overlap screen-space labels so white cards stay crisp and legible
       candidates.sort((a, b) => (b.item.priority || 1) - (a.item.priority || 1) || a.distSq - b.distSq);
       const placed = [];
-      const padX = floorFilter === 'ALL' ? 78 : 54;
-      const padY = floorFilter === 'ALL' ? 28 : 20;
+      const padX = 72;
+      const padY = 26;
       candidates.forEach(({ item, px, py }) => {
         const forceShow = Boolean(item.skyBlock);
         const collides = !forceShow && placed.some(p => Math.abs(px - p.px) < padX && Math.abs(py - p.py) < padY);
