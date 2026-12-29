@@ -718,6 +718,13 @@ a:focus-visible {
   backdrop-filter: blur(8px);
 }
 
+/* Shift 2D/3D switcher clear of the 3D iframe's 326px top-left control panel on desktop */
+@media (min-width: 769px) {
+  .map-stage:has(.map-3d-stage:not([hidden])) .map-mode-switcher {
+    left: 356px;
+  }
+}
+
 .mode-switch-btn {
   height: 30px;
   padding: 0 12px;
