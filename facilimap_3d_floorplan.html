@@ -720,7 +720,7 @@
 
     <nav class="right-rail" aria-label="3D view controls">
       <button id="labelsBtn" class="rail-btn active" type="button" aria-pressed="true" title="Toggle room labels (hover map to inspect)">Labels</button>
-      <button id="ctxBtn" class="rail-btn" type="button" aria-pressed="false">Context</button>
+      <button id="ctxBtn" class="rail-btn active" type="button" aria-pressed="true">Context</button>
       <button id="panosBtn" class="rail-btn" type="button" aria-pressed="false">360°</button>
       <button id="mode3dBtn" class="rail-btn active" type="button" aria-pressed="true">3D</button>
       <button id="modeTopBtn" class="rail-btn" type="button" aria-pressed="false">Top</button>
@@ -1107,10 +1107,11 @@
     const CONTEXT_GROUND = [
       { x1: -56, z1: -10, x2: 56, z2: 60, h: 0.14, kind: 'lawn', clickable: true, roomName: 'Campus Lawn' },
       { x1: 44, z1: -6, x2: 56, z2: 50, h: 1.8, kind: 'hill' },
-      { x1: 2, z1: 43, x2: 30, z2: 49, h: 0.22, kind: 'park', name: 'Front Parking', code: 'OSM (P)', clickable: true },
-      { x1: -5, z1: 51, x2: 5, z2: 55, h: 1.8, kind: 'bus', name: 'Bus Stop KL2346', code: 'T815 / UM' },
+      { x1: 2, z1: 44, x2: 30, z2: 50, h: 0.22, kind: 'park', name: 'Front Parking', code: 'OSM (P)', clickable: true },
+      { x1: -5, z1: 52, x2: 5, z2: 55.5, h: 1.8, kind: 'bus', name: 'Bus Stop KL2346', code: 'T815 / UM' },
       { x1: -48, z1: -6, x2: -28, z2: 6, h: 2.4, kind: 'kk8', name: 'KK8 College', code: 'RESIDENTIAL' },
-      { x1: 4, z1: 1, x2: 26, z2: 8, h: 0.22, kind: 'park', name: 'North Parking', code: 'TLK FSKTM', clickable: true },
+      { x1: 4, z1: 1, x2: 26, z2: 7.5, h: 0.22, kind: 'park', name: 'North Parking', code: 'TLK FSKTM', clickable: true },
+      { x1: 38, z1: -1, x2: 48, z2: 8, h: 2.2, kind: 'canteen', name: 'Embun Cafe', code: 'CANTEEN', clickable: true },
     ];
     const CONTEXT_TREES = [
       { x: 48, z: 16 }, { x: 50, z: 28 }, { x: 48, z: 40 },
@@ -1277,7 +1278,7 @@
     let categoryFilter = 'ALL';
     let spread = 36;
     let showAllLabels = true;
-    let showContext = false;
+    let showContext = true;
     let showPanos = false;
     let selectedPinId = null;
     let activeRoute = null;
@@ -1353,7 +1354,7 @@
     }
 
     function floorElevation(fk) {
-      if (fk === 'OUTDOOR') return 0;
+      if (fk === 'OUTDOOR') return -floorStep();
       const fl = FLOORS[fk];
       if (!fl) return 0;
       return fl.levelIndex * floorStep();
@@ -1819,7 +1820,7 @@
 
       CONTEXT_GROUND.forEach(c => {
         const mat = tileMats[c.kind] || tileMats.office;
-        const m = addBoxXZ(contextGroup, c.x1, c.z1, c.x2, c.z2, -0.35, c.h, mat);
+        const m = addBoxXZ(contextGroup, c.x1, c.z1, c.x2, c.z2, -0.15, c.h, mat);
         if (m && c.clickable) {
           m.userData.floorKey = 'OUTDOOR';
           m.userData.roomName = c.name || c.roomName || 'Outdoor';
@@ -1927,7 +1928,9 @@
 
     function syncVisibility() {
       const hasGroundContext = floorFilter === 'ALL' || floorFilter === 'B1' || floorFilter === 'A1';
+      contextGroup.position.y = floorElevation('B1');
       contextGroup.visible = showContext && hasGroundContext;
+      panoGroup.position.y = floorElevation('B1');
       panoGroup.visible = showPanos && hasGroundContext;
       panosBtn.disabled = !hasGroundContext;
       if (!panoGroup.visible) panoCard.classList.remove('visible');
@@ -2763,7 +2766,9 @@
         tmpVec.copy(item.localPos);
         if (item.isMidRamp) {
           tmpVec.y += (floorElevation('B1') + floorElevation('A1')) / 2;
-        } else if (!item.isCtx) {
+        } else if (item.isCtx) {
+          tmpVec.y += floorElevation('B1');
+        } else {
           tmpVec.y += floorElevation(item.fk);
         }
         const distSq = camera.position.distanceToSquared(tmpVec);
