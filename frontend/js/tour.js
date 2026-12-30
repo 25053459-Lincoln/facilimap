@@ -521,8 +521,11 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     actionsEl.innerHTML = '';
 
     const target = resolveTarget(step);
+    if (target && step.id !== 'orbit-3d') {
+      target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+    }
     positionSpotlight(target);
-    setTimeout(scheduleReposition, 200);
+    setTimeout(scheduleReposition, 180);
 
     addRestartButton(index);
 
@@ -557,19 +560,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
       };
       window.addEventListener('message', onMessage);
       activeCleanup = () => window.removeEventListener('message', onMessage);
-    } else if (step.mode === 'pin-interact' && target) {
-      const onPinInteract = () => {
-        setTimeout(() => showStep(index + 1), 380);
-      };
-      target.addEventListener('pointerdown', onPinInteract, { once: true });
-      target.addEventListener('touchstart', onPinInteract, { once: true });
-      target.addEventListener('click', onPinInteract, { once: true });
-      activeCleanup = () => {
-        target.removeEventListener('pointerdown', onPinInteract);
-        target.removeEventListener('touchstart', onPinInteract);
-        target.removeEventListener('click', onPinInteract);
-      };
-    } else if (step.mode === 'swipe' || step.mode === 'next') {
+    } else if (step.mode === 'pin-interact' || step.mode === 'swipe' || step.mode === 'next') {
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'tour-primary-btn';
