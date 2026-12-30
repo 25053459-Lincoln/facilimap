@@ -1971,6 +1971,15 @@
         const routeMatch = !activeRouteFloors || activeRouteFloors.size === 0 || activeRouteFloors.has(fk);
         g.visible = (floorFilter === 'ALL' && routeMatch) || floorFilter === fk;
       });
+      pinEntries.forEach(entry => {
+        const fk = entry.f.floorKey;
+        const vis = fk === 'OUTDOOR'
+          ? (floorFilter === 'ALL' || floorFilter === 'B1' || floorFilter === 'A1')
+          : ((floorFilter === 'ALL' && (!activeRouteFloors || activeRouteFloors.size === 0 || activeRouteFloors.has(fk))) || floorFilter === fk);
+        entry.ring.visible = vis;
+        entry.stem.visible = vis;
+        entry.head.visible = vis;
+      });
       updateBridges();
       labelsDirty = true;
       requestRender();

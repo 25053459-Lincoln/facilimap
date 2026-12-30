@@ -422,6 +422,7 @@ export function createReportFormController({
         `Issue report ${result.report_id ? `#${result.report_id} ` : ''}submitted (status: ${result.status ?? 'pending'}).`,
         'success'
       );
+      els.feedbackBanner?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       await onReportSubmitted?.(result);
       return result;
     } catch (error) {
