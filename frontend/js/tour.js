@@ -49,14 +49,6 @@ export const TOUR_STEPS = [
     },
   },
   {
-    id: 'clear-search',
-    phase: 'Phase 1',
-    selector: '#search-clear-btn',
-    title: 'Clear Search',
-    body: 'Tap the × button to clear the search query and restore all facilities.',
-    mode: 'click',
-  },
-  {
     id: 'filter-water',
     phase: 'Phase 1',
     selector: '#category-chips [data-category="water_dispenser"]',
@@ -64,6 +56,7 @@ export const TOUR_STEPS = [
     body: 'Tap Water Dispenser to view only drinking water points on the map.',
     mode: 'click',
     prepare: 'ensure-map-panel',
+    onEnter: () => setInputValue(document.getElementById('search-input'), ''),
   },
   {
     id: 'open-facility-card',
