@@ -154,7 +154,18 @@
 
       <!-- Interactive Map Stage -->
       <div class="map-stage">
-        <div id="map-mode-switcher" class="map-mode-switcher" role="group" aria-label="Map view mode switcher">
+        <div id="map-mode-switcher" class="map-mode-switcher map-mode-collapsed" role="group" aria-label="Map view mode switcher">
+          <button
+            id="map-mode-fab"
+            class="map-mode-fab"
+            type="button"
+            aria-expanded="false"
+            aria-controls="map-mode-menu"
+            title="Switch between 3D Floorplan and 2D Map"
+          >
+            3D
+          </button>
+          <div id="map-mode-menu" class="map-mode-menu" hidden>
           <button
             id="btn-mode-2d"
             class="mode-switch-btn is-active"
@@ -175,6 +186,7 @@
           >
             3D Floorplan
           </button>
+          </div>
         </div>
 
         <div id="map-2d-stage" class="map-2d-stage">

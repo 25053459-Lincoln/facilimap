@@ -1119,6 +1119,35 @@ function bootstrap() {
     adminDashboard: state.adminDashboard,
     switchView: (viewName) => switchView(viewName, els),
   });
+
+  // Compact circular 3D/2D mode menu toggle
+  const modeFab = document.getElementById('map-mode-fab');
+  const modeMenu = document.getElementById('map-mode-menu');
+  const syncModeFab = () => {
+    if (!modeFab) return;
+    const mode = state.viewSwitcher?.getMode?.() ?? state.mapMode;
+    modeFab.textContent = mode === MAP_MODES.TWO_D ? '2D' : '3D';
+  };
+  if (modeFab && modeMenu) {
+    syncModeFab();
+    modeFab.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = modeMenu.hidden;
+      modeMenu.hidden = !willOpen;
+      modeFab.setAttribute('aria-expanded', String(willOpen));
+    });
+    modeMenu.addEventListener('click', () => {
+      modeMenu.hidden = true;
+      modeFab.setAttribute('aria-expanded', 'false');
+      setTimeout(syncModeFab, 0);
+    });
+    document.addEventListener('click', (e) => {
+      if (!modeMenu.hidden && !modeFab.contains(e.target) && !modeMenu.contains(e.target)) {
+        modeMenu.hidden = true;
+        modeFab.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
 }
 
 document.addEventListener('DOMContentLoaded', bootstrap);

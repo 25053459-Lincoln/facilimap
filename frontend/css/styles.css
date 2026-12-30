@@ -3074,3 +3074,53 @@ a:focus-visible {
 .tour-secondary-btn:hover {
   background: #e2e8f0;
 }
+
+/* === Compact Circular 3D/2D Mode Switcher === */
+.map-mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.map-mode-fab {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1.5px solid #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35);
+  transition: transform 120ms ease, background-color 140ms ease;
+}
+
+.map-mode-fab:hover {
+  background: #1d4ed8;
+}
+
+.map-mode-fab:active {
+  transform: scale(0.94);
+}
+
+.map-mode-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+}
+
+.map-mode-menu[hidden] {
+  display: none;
+}
