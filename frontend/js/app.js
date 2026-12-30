@@ -720,7 +720,7 @@ function enterReportFlow(els, { facility = null, forceMainMapPick = false } = {}
   }
 
   const wasIn3d = state.mapMode === MAP_MODES.THREE_D;
-  if ((wasIn3d && (state.activeView === 'map' || facility !== null)) || forceMainMapPick) {
+  if (forceMainMapPick) {
     switchView('map', els);
     if (wasIn3d && state.viewSwitcher) {
       state.viewSwitcher.setMode(MAP_MODES.TWO_D, { source: 'report-3d-fallback' });
