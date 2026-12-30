@@ -40,9 +40,13 @@ export const TOUR_STEPS = [
     phase: 'Phase 1',
     selector: '#search-input',
     title: 'Live Keyword Search',
-    body: 'We typed "Water" for you — see matching FCSIT facilities filter instantly.',
-    mode: 'next',
-    onEnter: () => setInputValue(document.getElementById('search-input'), 'Water'),
+    body: 'We typed "Water" for you — press Enter to see the filtered results and continue.',
+    mode: 'enter-search',
+    onEnter: () => {
+      const input = document.getElementById('search-input');
+      setInputValue(input, 'Water');
+      setTimeout(() => input?.focus?.(), 120);
+    },
   },
   {
     id: 'clear-search',
@@ -527,6 +531,22 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
       };
       target.addEventListener('click', onTargetClick, { once: true });
       activeCleanup = () => target.removeEventListener('click', onTargetClick);
+    } else if (step.mode === 'enter-search') {
+      const advance = () => showStep(index + 1);
+      const onKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          advance();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      activeCleanup = () => window.removeEventListener('keydown', onKeyDown);
+      const enterBtn = document.createElement('button');
+      enterBtn.type = 'button';
+      enterBtn.className = 'tour-primary-btn';
+      enterBtn.textContent = 'Press Enter';
+      enterBtn.addEventListener('click', advance);
+      actionsEl.appendChild(enterBtn);
     } else if (step.mode === '3d-event') {
       const onMessage = (e) => {
         const d = e?.data;
