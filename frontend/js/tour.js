@@ -168,31 +168,26 @@ export const TOUR_STEPS = [
   {
     id: 'switch-2d',
     phase: 'Phase 2',
-    selector: '.mode-switch-btn[data-map-mode="2d"]',
+    selector: '#btn-back-2d',
+    fallbackSelector: '#map-mode-fab',
     title: '2D Map Fallback',
-    body: 'Tap 2D Map to inspect the Leaflet/OpenStreetMap view used for GPS & WebGL fallback.',
+    body: 'Tap Back to 2D in the top-right corner to inspect the Leaflet/OpenStreetMap fallback view.',
     mode: 'click',
     onEnter: () => {
       postTo3D('highlight-control', { control: 'none' });
       postTo3D('clear-route');
-      const menu = document.getElementById('map-mode-menu');
-      const fab = document.getElementById('map-mode-fab');
-      if (menu) menu.hidden = false;
-      if (fab) fab.setAttribute('aria-expanded', 'true');
     },
   },
   {
     id: 'switch-back-3d',
     phase: 'Phase 2',
-    selector: '.mode-switch-btn[data-map-mode="3d"]',
+    selector: '#map-mode-fab',
+    fallbackSelector: '.mode-switch-btn[data-map-mode="3d"]',
     title: 'Return to 3D View',
-    body: 'Tap 3D Floorplan to switch back to the primary 3D campus map.',
-    mode: 'click',
+    body: 'Tap the circular 3D/2D button (or Next) to switch back to the primary 3D campus map.',
+    mode: 'next',
     onEnter: () => {
-      const menu = document.getElementById('map-mode-menu');
-      const fab = document.getElementById('map-mode-fab');
-      if (menu) menu.hidden = false;
-      if (fab) fab.setAttribute('aria-expanded', 'true');
+      window.FaciliMapApp?.setMapMode?.('3d');
     },
   },
 
