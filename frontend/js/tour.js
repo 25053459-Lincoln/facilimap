@@ -82,6 +82,10 @@ export const TOUR_STEPS = [
     onEnter: () => {
       window.FaciliMapApp?.closeFacilityDetails?.();
       window.FaciliMapApp?.setMapMode?.('3d');
+      const toggle = document.getElementById('sheet-toggle-btn');
+      if (window.innerWidth <= 768 && toggle && toggle.getAttribute('aria-expanded') === 'true') {
+        toggle.click();
+      }
       postTo3D('highlight-control', { control: 'none' });
     },
   },
@@ -171,6 +175,10 @@ export const TOUR_STEPS = [
     onEnter: () => {
       postTo3D('highlight-control', { control: 'none' });
       postTo3D('clear-route');
+      const menu = document.getElementById('map-mode-menu');
+      const fab = document.getElementById('map-mode-fab');
+      if (menu) menu.hidden = false;
+      if (fab) fab.setAttribute('aria-expanded', 'true');
     },
   },
   {
@@ -180,6 +188,12 @@ export const TOUR_STEPS = [
     title: 'Return to 3D View',
     body: 'Tap 3D Floorplan to switch back to the primary 3D campus map.',
     mode: 'click',
+    onEnter: () => {
+      const menu = document.getElementById('map-mode-menu');
+      const fab = document.getElementById('map-mode-fab');
+      if (menu) menu.hidden = false;
+      if (fab) fab.setAttribute('aria-expanded', 'true');
+    },
   },
 
   // Phase 3: Anonymous Reporting & PDPA (13-19)
@@ -440,12 +454,21 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     ring.style.height = `${Math.max(0, bottom - top)}px`;
 
     if (vw <= 640) {
-      card.style.top = 'auto';
-      card.style.bottom = '16px';
+      card.style.height = 'auto';
       card.style.left = '12px';
       card.style.right = '12px';
+      const stepId = TOUR_STEPS[activeIndex]?.id;
+      if (stepId === 'open-3d-controls' || stepId === 'select-b1' || stepId === 'select-all' || stepId === 'show-3d-route') {
+        card.style.top = '72px';
+        card.style.bottom = 'auto';
+      } else {
+        card.style.top = 'auto';
+        card.style.bottom = '16px';
+      }
       return;
     }
+
+    card.style.height = 'auto';
 
     if (target.id === 'map-3d-stage' || (bottom - top) > vh * 0.6) {
       card.style.top = 'auto';
