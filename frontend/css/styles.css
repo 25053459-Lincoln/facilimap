@@ -704,7 +704,7 @@ a:focus-visible {
 
 .map-mode-switcher {
   position: absolute;
-  top: 16px;
+  top: 62px;
   left: 56px;
   z-index: 660;
   display: inline-flex;
