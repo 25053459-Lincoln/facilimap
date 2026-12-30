@@ -8,21 +8,36 @@ import { TOUR_STEPS, initGuidedTour } from '../js/tour.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 
-test('tour module exports TOUR_STEPS and initGuidedTour', () => {
+test('tour module exports 25-step TOUR_STEPS and initGuidedTour', () => {
   assert.equal(typeof initGuidedTour, 'function');
   assert.ok(Array.isArray(TOUR_STEPS));
-  assert.equal(TOUR_STEPS.length, 7);
+  assert.equal(TOUR_STEPS.length, 25);
 });
 
 test('all guided tour target IDs and trigger button exist in index.html', () => {
-  assert.ok(html.includes('id="tour-start-btn"'), 'missing #tour-start-btn in index.html');
-  assert.ok(html.includes('id="facility-list"'), 'missing #facility-list');
-  assert.ok(html.includes('id="map-3d-stage"'), 'missing #map-3d-stage');
-  assert.ok(html.includes('id="floorplan-3d-frame"'), 'missing #floorplan-3d-frame');
-  assert.ok(html.includes('data-view-target="report"'), 'missing report nav target');
-  assert.ok(html.includes('id="btn-submit-report"'), 'missing #btn-submit-report');
-  assert.ok(html.includes('data-view-target="my-reports"'), 'missing my-reports nav target');
-  assert.ok(html.includes('data-view-target="admin"'), 'missing admin nav target');
-  assert.ok(html.includes('id="admin-login-submit-btn"'), 'missing #admin-login-submit-btn');
-  assert.ok(html.includes('data-admin-tab="queue"'), 'missing queue admin tab');
+  const required = [
+    'id="tour-start-btn"',
+    'id="search-input"',
+    'id="search-clear-btn"',
+    'id="category-chips"',
+    'data-map-mode="2d"',
+    'data-map-mode="3d"',
+    'id="map-3d-stage"',
+    'data-view-target="report"',
+    'id="report-facility-select"',
+    'id="report-description"',
+    'id="report-pin-map"',
+    'id="report-photo-input"',
+    'id="report-pdpa-consent"',
+    'id="btn-submit-report"',
+    'data-view-target="my-reports"',
+    'id="my-reports-list"',
+    'data-view-target="admin"',
+    'id="admin-login-form"',
+    'id="admin-facilities-tbody"',
+    'data-admin-tab="queue"',
+  ];
+  for (const needle of required) {
+    assert.ok(html.includes(needle), `missing ${needle} in index.html`);
+  }
 });

@@ -2578,6 +2578,22 @@
         if (preset) {
           showRouteToDestination(preset.startId, preset.facilityId, preset.id);
         }
+      } else if (data.type === 'tour-3d-action') {
+        const toggleBtn = document.getElementById('panelToggleBtn');
+        if (data.action === 'open-controls' && toggleBtn && toggleBtn.getAttribute('aria-expanded') === 'false') {
+          toggleBtn.click();
+        } else if (data.action === 'close-controls' && toggleBtn && toggleBtn.getAttribute('aria-expanded') === 'true') {
+          toggleBtn.click();
+        } else if (data.action === 'select-floor' && data.floor) {
+          const btn = document.querySelector(`[data-floor="${data.floor}"]`);
+          if (btn) btn.click();
+        } else if (data.action === 'show-route') {
+          const preset = PRESET_3D_ROUTES[0];
+          if (preset) showRouteToDestination(preset.startId, preset.facilityId, preset.id);
+        } else if (data.action === 'clear-route') {
+          const clearBtn = document.getElementById('clearRouteBtn');
+          if (clearBtn && !clearBtn.disabled) clearBtn.click();
+        }
       }
     });
 

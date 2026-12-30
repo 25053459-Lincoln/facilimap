@@ -1,69 +1,280 @@
 /**
- * Interactive Action-Gated Spotlight Guided Tour for FaciliMap.
- * Uses 4 screen-blocking overlays around the active target so only
- * the highlighted control is clickable during action-gated steps.
+ * Interactive 25-Step Tap-and-Swipe Guided Tour for FaciliMap.
+ * Zero typing required: every text field, dropdown, and demo credential
+ * is automatically filled when entering the step so users only tap and drag.
  */
 
 const STORAGE_KEY = 'facilimap_tour_done';
 const DEMO_EMAIL = 'admin@facilimap.local';
 const DEMO_PASS = 'FaciliMapDemo2026!';
-const DEMO_REPORT_DESC = 'Low water pressure at Block A L1 dispenser';
+const DEMO_DESC = 'Low water pressure at Block A L1 dispenser (demo report).';
+
+function postTo3D(action, extra = {}) {
+  const iframe = document.getElementById('map-3d-iframe');
+  if (!iframe?.contentWindow) return;
+  iframe.contentWindow.postMessage(
+    { source: 'facilimap-shell', type: 'tour-3d-action', action, ...extra },
+    '*'
+  );
+}
+
+function setInputValue(el, value) {
+  if (!el) return;
+  el.value = value;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
 
 export const TOUR_STEPS = [
+  // Phase 1: Find Facilities (1-5)
   {
-    id: 'inspect-facility',
-    selector: '#facility-list .facility-card .card-details-link',
-    fallbackSelector: '#facility-list .facility-card',
-    title: '1. Inspect a Facility',
-    body: 'Tap View Details on the first facility card to inspect its hours, status, and verification info.',
+    id: 'welcome-guide',
+    phase: 'Phase 1',
+    selector: '#tour-start-btn',
+    title: 'Welcome to FaciliMap',
+    body: 'This hands-on guide walks through every feature. Tap Guide anytime to replay.',
+    mode: 'next',
+  },
+  {
+    id: 'search-water',
+    phase: 'Phase 1',
+    selector: '#search-input',
+    title: 'Live Keyword Search',
+    body: 'We typed "Water" for you — see matching FCSIT facilities filter instantly.',
+    mode: 'next',
+    onEnter: () => setInputValue(document.getElementById('search-input'), 'Water'),
+  },
+  {
+    id: 'clear-search',
+    phase: 'Phase 1',
+    selector: '#search-clear-btn',
+    title: 'Clear Search',
+    body: 'Tap the × button to clear the search query and restore all facilities.',
+    mode: 'click',
+  },
+  {
+    id: 'filter-water',
+    phase: 'Phase 1',
+    selector: '#category-chips [data-category="water_dispenser"]',
+    title: 'Filter by Category',
+    body: 'Tap Water Dispenser to view only drinking water points on the map.',
     mode: 'click',
     prepare: 'ensure-map-panel',
   },
   {
+    id: 'open-facility-card',
+    phase: 'Phase 1',
+    selector: '#facility-list .facility-card',
+    fallbackSelector: '#facility-list',
+    title: 'Inspect Facility Details',
+    body: 'Tap the first facility card to see its hours, status, and last verified date.',
+    mode: 'click',
+  },
+
+  // Phase 2: 3D Floorplan & 2D Fallback (6-12)
+  {
     id: 'orbit-3d',
+    phase: 'Phase 2',
     selector: '#map-3d-stage',
-    title: '2. Orbit the 3D Campus',
-    body: 'Drag or swipe inside the 3D viewport to orbit all 6 split-level floors of FCSIT Blocks A & B.',
-    mode: 'orbit',
+    title: 'Orbit the 3D Campus',
+    body: 'Drag or swipe to rotate the 1:1 FCSIT 3D model, then tap Next.',
+    mode: 'swipe',
+    onEnter: () => {
+      window.FaciliMapApp?.closeFacilityDetails?.();
+      window.FaciliMapApp?.setMapMode?.('3d');
+    },
   },
   {
-    id: 'route-3d',
+    id: 'open-3d-controls',
+    phase: 'Phase 2',
     selector: '#map-3d-stage',
-    title: '3. Show a 3D Wayfinding Route',
-    body: 'Tap Show Sample Route to highlight a glowing 3D path from the entrance to a facility pin.',
-    mode: 'route',
+    title: 'Open 3D Controls',
+    body: 'We expanded 3D Controls so you can pick floors, filter pins, or launch routes.',
+    mode: 'next',
+    onEnter: () => postTo3D('open-controls'),
   },
   {
-    id: 'report-issue',
+    id: 'select-b1',
+    phase: 'Phase 2',
+    selector: '#map-3d-stage',
+    title: 'Single-Floor View (B1)',
+    body: 'Switched to Block B Level 1 — notice the exact room labels (DK1/DK2, BT1–BT5, MM3–MM6).',
+    mode: 'next',
+    onEnter: () => postTo3D('select-floor', { floor: 'B1' }),
+  },
+  {
+    id: 'select-all',
+    phase: 'Phase 2',
+    selector: '#map-3d-stage',
+    title: 'All 6 Split-Level Floors',
+    body: 'Back to overview showing real split levels (B2 = A1, B3 = A2) and both bridges.',
+    mode: 'next',
+    onEnter: () => {
+      postTo3D('select-floor', { floor: 'ALL' });
+      postTo3D('close-controls');
+    },
+  },
+  {
+    id: 'show-3d-route',
+    phase: 'Phase 2',
+    selector: '#map-3d-stage',
+    title: '3D Wayfinding Route',
+    body: 'A preset 3D path is now lit up across corridors & stairs — no indoor GPS needed.',
+    mode: 'next',
+    onEnter: () => postTo3D('show-route'),
+  },
+  {
+    id: 'switch-2d',
+    phase: 'Phase 2',
+    selector: '.mode-switch-btn[data-map-mode="2d"]',
+    title: '2D Map Fallback',
+    body: 'Tap 2D Map to inspect the Leaflet/OpenStreetMap view used for GPS & WebGL fallback.',
+    mode: 'click',
+    onEnter: () => postTo3D('clear-route'),
+  },
+  {
+    id: 'switch-back-3d',
+    phase: 'Phase 2',
+    selector: '.mode-switch-btn[data-map-mode="3d"]',
+    title: 'Return to 3D View',
+    body: 'Tap 3D Floorplan to switch back to the primary 3D campus map.',
+    mode: 'click',
+  },
+
+  // Phase 3: Anonymous Reporting & PDPA (13-19)
+  {
+    id: 'open-report',
+    phase: 'Phase 3',
     selector: '.desktop-nav [data-view-target="report"]',
     fallbackSelector: '[data-view-target="report"]',
-    title: '4. Report an Issue (Auto-Filled)',
-    body: 'Click Report Issue — we will pre-fill a demo report with PDPA 2010 consent so you can submit in one tap.',
-    mode: 'report-flow',
-  },
-  {
-    id: 'open-my-reports',
-    selector: '.desktop-nav [data-view-target="my-reports"]',
-    fallbackSelector: '[data-view-target="my-reports"]',
-    title: '5. Track in My Reports',
-    body: 'Click My Reports to see your newly submitted ticket tracked anonymously as Submitted.',
+    title: 'Open Report Issue',
+    body: 'Tap Report Issue to file a fault ticket without creating an account.',
     mode: 'click',
   },
   {
-    id: 'open-admin',
-    selector: '.desktop-nav [data-view-target="admin"]',
-    fallbackSelector: '[data-view-target="admin"]',
-    title: '6. Admin Sign-In (Pre-Filled)',
-    body: 'Click Admin Dashboard — demo credentials are already pre-filled so you can sign in with one click.',
-    mode: 'admin-signin',
+    id: 'auto-facility',
+    phase: 'Phase 3',
+    selector: '#report-facility-select',
+    title: 'Facility Auto-Selected',
+    body: 'We linked Block A Water Dispenser so the exact block and floor are recorded.',
+    mode: 'next',
+    onEnter: () => {
+      const sel = document.getElementById('report-facility-select');
+      if (sel && sel.options.length > 1) {
+        const idx = Array.from(sel.options).findIndex((o) => o.value && !o.disabled && o.value !== 'general');
+        if (idx > 0) {
+          sel.selectedIndex = idx;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    },
   },
   {
-    id: 'resolve-report',
+    id: 'auto-description',
+    phase: 'Phase 3',
+    selector: '#report-description',
+    title: 'Description Auto-Filled',
+    body: 'A realistic fault description is already filled in — no typing needed.',
+    mode: 'next',
+    onEnter: () => setInputValue(document.getElementById('report-description'), DEMO_DESC),
+  },
+  {
+    id: 'drag-pin-map',
+    phase: 'Phase 3',
+    selector: '#report-pin-map',
+    title: 'Fine-Tune Pin Location',
+    body: 'Tap or drag on the 2D pin map to mark the exact fault spot, then tap Next.',
+    mode: 'swipe',
+  },
+  {
+    id: 'photo-upload-info',
+    phase: 'Phase 3',
+    selector: '#report-photo-input',
+    title: 'Optional Photo (EXIF-Stripped)',
+    body: 'Uploading a photo is optional. Our backend strips EXIF location metadata for privacy.',
+    mode: 'next',
+  },
+  {
+    id: 'check-pdpa',
+    phase: 'Phase 3',
+    selector: '#report-pdpa-consent',
+    title: 'PDPA 2010 Consent',
+    body: 'Tap to check the PDPA 2010 Privacy Notice box (mandatory before submitting).',
+    mode: 'click',
+  },
+  {
+    id: 'submit-report',
+    phase: 'Phase 3',
+    selector: '#btn-submit-report',
+    title: 'Submit Issue Report',
+    body: 'Tap Submit Issue Report to send your anonymous ticket (saved in preview mode online).',
+    mode: 'click',
+  },
+
+  // Phase 4: Anonymous Tracking (20-21)
+  {
+    id: 'open-my-reports',
+    phase: 'Phase 4',
+    selector: '.desktop-nav [data-view-target="my-reports"]',
+    fallbackSelector: '[data-view-target="my-reports"]',
+    title: 'Open My Reports',
+    body: 'Tap My Reports to track your ticket status without logging in.',
+    mode: 'click',
+  },
+  {
+    id: 'view-my-reports',
+    phase: 'Phase 4',
+    selector: '#my-reports-list',
+    fallbackSelector: '#view-my-reports',
+    title: 'Anonymous Ticket Tracker',
+    body: 'Your report appears here as Submitted, linked via a hashed token (reporter_token_hash).',
+    mode: 'next',
+  },
+
+  // Phase 5: Admin Review & Resolution (22-25)
+  {
+    id: 'open-admin',
+    phase: 'Phase 5',
+    selector: '.desktop-nav [data-view-target="admin"]',
+    fallbackSelector: '[data-view-target="admin"]',
+    title: 'Open Admin Dashboard',
+    body: 'Tap Admin Dashboard to see how staff verify and resolve reports.',
+    mode: 'click',
+  },
+  {
+    id: 'admin-sign-in',
+    phase: 'Phase 5',
+    selector: '#admin-login-submit-btn',
+    fallbackSelector: '#admin-login-form',
+    title: 'One-Tap Demo Sign-In',
+    body: `Demo credentials (${DEMO_EMAIL}) are pre-filled. Tap Sign In to enter.`,
+    mode: 'click',
+    onEnter: () => {
+      setInputValue(document.getElementById('admin-login-email'), DEMO_EMAIL);
+      setInputValue(document.getElementById('admin-login-password'), DEMO_PASS);
+    },
+  },
+  {
+    id: 'admin-facilities',
+    phase: 'Phase 5',
+    selector: '#admin-facilities-tbody',
+    fallbackSelector: '#view-admin',
+    title: 'Manage Facilities',
+    body: 'Admins can create, edit, deactivate, or stamp live Verify Now dates on any facility.',
+    mode: 'next',
+  },
+  {
+    id: 'admin-resolve',
+    phase: 'Phase 5',
     selector: '[data-admin-tab="queue"]',
-    fallbackSelector: '.queue-transition-group .btn',
-    title: '7. Solve the Report in Review Queue',
-    body: 'Open Review Queue and click Verify or Resolve to watch the report status update live.',
-    mode: 'resolve-report',
+    fallbackSelector: '#view-admin',
+    title: 'Review & Resolve Reports',
+    body: 'Open the Review Queue to inspect incoming tickets and mark them Resolved.',
+    mode: 'finish-queue',
+    onEnter: () => {
+      const tab = document.querySelector('[data-admin-tab="queue"]');
+      if (tab) tab.click();
+    },
   },
 ];
 
@@ -96,40 +307,7 @@ function markDone() {
   try {
     window.localStorage.setItem(STORAGE_KEY, '1');
   } catch {
-    // Ignore storage errors in restricted contexts
-  }
-}
-
-function prefillDemoReport() {
-  const select = document.getElementById('report-facility-select');
-  if (select && select.options && select.options.length > 1) {
-    const waterOpt = Array.from(select.options).find((o) =>
-      /water|dispenser/i.test(o.textContent || '')
-    );
-    select.value = waterOpt ? waterOpt.value : select.options[1].value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  const desc = document.getElementById('report-description');
-  if (desc) {
-    desc.value = DEMO_REPORT_DESC;
-    desc.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-  const pdpa = document.getElementById('report-pdpa-consent');
-  if (pdpa) {
-    pdpa.checked = true;
-    pdpa.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-}
-
-function postShowRouteTo3D() {
-  const frame = document.getElementById('floorplan-3d-frame');
-  const win = frame?.contentWindow;
-  if (!win || typeof win.postMessage !== 'function') return false;
-  try {
-    win.postMessage({ source: 'facilimap-shell', type: 'show-route' }, '*');
-    return true;
-  } catch {
-    return false;
+    // Ignore storage errors
   }
 }
 
@@ -140,7 +318,6 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
   let activeCleanup = null;
   let rafId = null;
 
-  // Build 4-quadrant blocker overlay + highlight ring + card
   const root = document.createElement('div');
   root.className = 'tour-root';
   root.hidden = true;
@@ -166,6 +343,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
       <span class="tour-step-badge"></span>
       <button type="button" class="tour-skip-btn" aria-label="Skip guided tour">Skip</button>
     </div>
+    <div class="tour-progress-track"><div class="tour-progress-fill"></div></div>
     <h3 class="tour-title"></h3>
     <p class="tour-body"></p>
     <div class="tour-actions"></div>
@@ -174,6 +352,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
   document.body.appendChild(root);
 
   const badgeEl = card.querySelector('.tour-step-badge');
+  const progressFill = card.querySelector('.tour-progress-fill');
   const titleEl = card.querySelector('.tour-title');
   const bodyEl = card.querySelector('.tour-body');
   const actionsEl = card.querySelector('.tour-actions');
@@ -193,24 +372,6 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     markDone();
   }
 
-  function showFinishCard() {
-    clearStepListener();
-    badgeEl.textContent = 'Done';
-    titleEl.textContent = 'Prototype Tour Complete';
-    bodyEl.textContent = 'You inspected a facility, explored 3D wayfinding, submitted a report, tracked it, and resolved it as an admin.';
-    actionsEl.innerHTML = '';
-    const doneBtn = document.createElement('button');
-    doneBtn.type = 'button';
-    doneBtn.className = 'tour-primary-btn';
-    doneBtn.textContent = 'Finish Tour';
-    doneBtn.addEventListener('click', () => {
-      finish();
-      switchView?.('map');
-    });
-    actionsEl.appendChild(doneBtn);
-    positionSpotlight(document.getElementById('view-admin'));
-  }
-
   function positionSpotlight(target) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -222,7 +383,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
       blockers[2].style.cssText = 'width:0;height:0;';
       blockers[3].style.cssText = 'width:0;height:0;';
       ring.style.display = 'none';
-      card.style.top = `${Math.max(16, (vh - 200) / 2)}px`;
+      card.style.top = `${Math.max(16, (vh - 210) / 2)}px`;
       card.style.left = `${Math.max(12, Math.min(vw - 340, (vw - 320) / 2))}px`;
       return;
     }
@@ -254,8 +415,8 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
 
     card.style.bottom = 'auto';
     card.style.right = 'auto';
-    const cardW = Math.min(340, vw - 24);
-    const cardH = card.offsetHeight || 168;
+    const cardW = Math.min(348, vw - 24);
+    const cardH = card.offsetHeight || 184;
     let cardTop = bottom + 14;
     if (cardTop + cardH > vh - 16) {
       cardTop = Math.max(16, top - cardH - 14);
@@ -278,18 +439,19 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     });
   }
 
-  function addButton(label, onClick, className = 'tour-primary-btn') {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = className;
-    btn.textContent = label;
-    btn.addEventListener('click', onClick);
-    actionsEl.appendChild(btn);
-    return btn;
+  function addBackButton(index) {
+    if (index <= 0) return;
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'tour-secondary-btn';
+    backBtn.textContent = 'Back';
+    backBtn.addEventListener('click', () => showStep(index - 1));
+    actionsEl.appendChild(backBtn);
   }
 
   function showStep(index) {
     clearStepListener();
+    if (index < 0) index = 0;
     if (index >= TOUR_STEPS.length) {
       finish();
       return;
@@ -299,104 +461,67 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     const step = TOUR_STEPS[index];
 
     if (step.prepare === 'ensure-map-panel' && window.innerWidth <= 768) {
-      const panel = document.getElementById('facility-panel');
       const toggle = document.getElementById('sheet-toggle-btn');
-      if (panel && toggle && toggle.getAttribute('aria-expanded') === 'false') {
+      if (toggle && toggle.getAttribute('aria-expanded') === 'false') {
         toggle.click();
       }
     }
 
+    try {
+      step.onEnter?.();
+    } catch {
+      // Never block tour flow on optional helper error
+    }
+
     root.hidden = false;
-    badgeEl.textContent = `${index + 1} / ${TOUR_STEPS.length}`;
+    badgeEl.textContent = `${step.phase} · ${index + 1} / ${TOUR_STEPS.length}`;
+    progressFill.style.width = `${((index + 1) / TOUR_STEPS.length) * 100}%`;
     titleEl.textContent = step.title;
     bodyEl.textContent = step.body;
     actionsEl.innerHTML = '';
 
     const target = resolveTarget(step);
     positionSpotlight(target);
-    setTimeout(scheduleReposition, 180);
+    setTimeout(scheduleReposition, 200);
+
+    addBackButton(index);
 
     if (step.mode === 'click' && target) {
-      const onTargetClick = () => setTimeout(() => showStep(index + 1), 260);
+      const onTargetClick = () => {
+        setTimeout(() => showStep(index + 1), 280);
+      };
       target.addEventListener('click', onTargetClick, { once: true });
       activeCleanup = () => target.removeEventListener('click', onTargetClick);
-    } else if (step.mode === 'orbit') {
-      const advance = () => showStep(index + 1);
-      addButton('Next', advance);
-      if (target) {
-        const onInteract = () => setTimeout(advance, 500);
-        target.addEventListener('pointerdown', onInteract, { once: true });
-        target.addEventListener('touchstart', onInteract, { once: true });
-        activeCleanup = () => {
-          target.removeEventListener('pointerdown', onInteract);
-          target.removeEventListener('touchstart', onInteract);
-        };
-      }
-    } else if (step.mode === 'route') {
-      addButton('Show Sample Route', () => {
-        postShowRouteTo3D();
-        bodyEl.textContent = 'Glowing 3D route rendered! Tap Next when ready to report an issue.';
+    } else if (step.mode === 'swipe') {
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'tour-primary-btn';
+      nextBtn.textContent = 'Next';
+      nextBtn.addEventListener('click', () => showStep(index + 1));
+      actionsEl.appendChild(nextBtn);
+    } else if (step.mode === 'next') {
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'tour-primary-btn';
+      nextBtn.textContent = 'Next';
+      nextBtn.addEventListener('click', () => showStep(index + 1));
+      actionsEl.appendChild(nextBtn);
+    } else if (step.mode === 'finish-queue') {
+      const doneBtn = document.createElement('button');
+      doneBtn.type = 'button';
+      doneBtn.className = 'tour-primary-btn';
+      doneBtn.textContent = 'Finish Tour';
+      doneBtn.addEventListener('click', () => {
+        finish();
+        switchView?.('map');
       });
-      addButton('Next', () => showStep(index + 1));
-    } else if (step.mode === 'report-flow' && target) {
-      const onNavClick = () => {
-        setTimeout(() => {
-          prefillDemoReport();
-          const submitBtn = document.getElementById('btn-submit-report');
-          bodyEl.textContent = 'Demo report pre-filled with PDPA 2010 consent. Click Submit Issue Report to save it.';
-          positionSpotlight(submitBtn);
-          if (submitBtn) {
-            const onSubmit = () => setTimeout(() => showStep(index + 1), 400);
-            submitBtn.addEventListener('click', onSubmit, { once: true });
-            activeCleanup = () => submitBtn.removeEventListener('click', onSubmit);
-          }
-          addButton('Next', () => showStep(index + 1));
-        }, 280);
-      };
-      target.addEventListener('click', onNavClick, { once: true });
-      activeCleanup = () => target.removeEventListener('click', onNavClick);
-    } else if (step.mode === 'admin-signin' && target) {
-      const onAdminClick = () => {
-        setTimeout(() => {
-          const emailInput = document.getElementById('admin-login-email');
-          const passInput = document.getElementById('admin-login-password');
-          if (emailInput) emailInput.value = DEMO_EMAIL;
-          if (passInput) passInput.value = DEMO_PASS;
-          const submitBtn = document.getElementById('admin-login-submit-btn');
-          bodyEl.textContent = `Demo credentials (${DEMO_EMAIL}) are pre-filled. Click Sign In to open the dashboard.`;
-          positionSpotlight(submitBtn || document.getElementById('admin-login-form'));
-          if (submitBtn) {
-            const onSignIn = () => setTimeout(() => showStep(index + 1), 450);
-            submitBtn.addEventListener('click', onSignIn, { once: true });
-            activeCleanup = () => submitBtn.removeEventListener('click', onSignIn);
-          }
-        }, 280);
-      };
-      target.addEventListener('click', onAdminClick, { once: true });
-      activeCleanup = () => target.removeEventListener('click', onAdminClick);
-    } else if (step.mode === 'resolve-report') {
-      adminDashboard?.setActiveTab?.('queue');
-      setTimeout(() => {
-        const queueTab = document.querySelector('[data-admin-tab="queue"]');
-        const actionBtn = document.querySelector('.queue-transition-group .btn:not([disabled])');
-        const highlight = actionBtn || queueTab;
-        if (actionBtn) {
-          bodyEl.textContent = 'Click Verify or Resolve on a report to update its status live in the Review Queue.';
-          const onAction = () => setTimeout(showFinishCard, 450);
-          actionBtn.addEventListener('click', onAction, { once: true });
-          activeCleanup = () => actionBtn.removeEventListener('click', onAction);
-        }
-        positionSpotlight(highlight);
-      }, 320);
-      addButton('Finish Tour', showFinishCard);
-    } else {
-      addButton('Next', () => showStep(index + 1));
+      actionsEl.appendChild(doneBtn);
     }
   }
 
   function start() {
     switchView?.('map');
-    setTimeout(() => showStep(0), 180);
+    setTimeout(() => showStep(0), 200);
   }
 
   skipBtn.addEventListener('click', finish);
@@ -416,7 +541,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
   const params = new URLSearchParams(window.location.search);
   const forceTour = params.get('tour') === '1';
   if (forceTour || !readDone()) {
-    setTimeout(start, 600);
+    setTimeout(start, 650);
   }
 
   return { start, finish, showStep, isActive: () => activeIndex >= 0 };
