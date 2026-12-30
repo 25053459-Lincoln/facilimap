@@ -268,7 +268,7 @@ export function createFacilityDetailModal({
                 <span>${verification.isVerified ? 'Verified Facility Record' : 'Verification Pending'}</span>
               </div>
               <div class="verification-time">Last Verified: ${escapeHtml(verification.text)}</div>
-              <div class="verification-hint">Timestamp synced with database field <code>last_verified_at</code>.</div>
+              <div class="verification-hint">Verified by an administrator.</div>
             </div>
 
             <div class="report-summary-card">

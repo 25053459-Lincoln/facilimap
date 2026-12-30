@@ -1120,6 +1120,12 @@ function bootstrap() {
     switchView: (viewName) => switchView(viewName, els),
   });
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      state.adminDashboard?.closeTopModal?.();
+    }
+  });
+
   // Compact circular 3D/2D mode menu toggle
   const modeFab = document.getElementById('map-mode-fab');
   const modeMenu = document.getElementById('map-mode-menu');

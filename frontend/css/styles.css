@@ -3124,3 +3124,22 @@ a:focus-visible {
 .map-mode-menu[hidden] {
   display: none;
 }
+
+/* === QA Fixes: Mobile Nav Priority, Report Banner Scroll Margin === */
+#report-feedback-banner {
+  scroll-margin-top: 84px;
+}
+
+@media (max-width: 768px) {
+  .mobile-nav {
+    z-index: 1200 !important;
+    pointer-events: auto !important;
+  }
+  .facility-panel {
+    z-index: 900;
+  }
+  .map-stage:not(:has(.map-3d-stage:not([hidden]))) .map-mode-switcher {
+    top: 62px;
+    left: 56px;
+  }
+}

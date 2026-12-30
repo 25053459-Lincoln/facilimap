@@ -229,7 +229,7 @@
 
           <div id="map-coords-pill" class="map-coords-pill" aria-live="polite">3.1282, 101.6506 · Z17</div>
           <div id="map-legend" class="map-legend" aria-label="Facility Category Pin Legend">
-            <div class="legend-title">Pin Legend (T07)</div>
+            <div class="legend-title">Pin Legend</div>
             <div class="legend-items">
               <span class="legend-item">
                 <span class="legend-dot legend-dot-motorcycle" aria-hidden="true"></span>
@@ -335,7 +335,7 @@
       <div class="report-container">
         <header class="admin-topbar">
           <div>
-            <span class="placeholder-badge">Screen 3 &middot; T36 Report Form</span>
+            <span class="placeholder-badge">Report Issue</span>
             <h1>Report a Facility Issue</h1>
             <p class="admin-subtitle">Submit maintenance alerts or broken facility reports around FCSIT, UM.</p>
           </div>
@@ -508,7 +508,7 @@
       <div class="admin-container">
         <header class="admin-topbar">
           <div>
-            <span class="placeholder-badge">Screen 4 &middot; T27 Admin Portal</span>
+            <span class="placeholder-badge">Admin Portal</span>
             <h1>Admin Dashboard</h1>
             <p class="admin-subtitle">Manage FCSIT facilities, coordinates, and operational availability.</p>
           </div>
@@ -525,7 +525,7 @@
 
         <div id="admin-auth-gate" class="admin-auth-gate">
           <h2>Administrator Sign-In Required</h2>
-          <p>Sign in with an administrator account (<code>USER.role = admin</code>) to add, update, or deactivate campus facilities.</p>
+          <p>Sign in with an administrator account to add, update, or deactivate campus facilities.</p>
           <div class="admin-gate-actions">
             <button id="btn-admin-gate-login" type="button" class="btn btn-primary">
               Open Admin Login
@@ -587,7 +587,7 @@
                   id="admin-search-input"
                   class="admin-input"
                   type="search"
-                  placeholder="Search ID, facility name, building..."
+                  placeholder="Search ID, name, or building..."
                   aria-label="Filter admin facilities table"
                 />
                 <select id="admin-filter-category" class="admin-select" aria-label="Filter by category">
@@ -749,7 +749,7 @@
       <div class="modal-header">
         <div class="modal-title-group">
           <h2 id="admin-facility-modal-title">Add New Facility</h2>
-          <p class="modal-subtitle">Fields follow T08 / T22 schema (<code>last_verified_at</code> updates via Verify Now).</p>
+          <p class="modal-subtitle">Use Verify Now to update the facility's latest verification timestamp.</p>
         </div>
         <button id="admin-facility-close-btn" class="icon-close-btn" type="button" aria-label="Close facility form modal">&times;</button>
       </div>

@@ -703,15 +703,15 @@
           </div>
 
           <label for="presetRouteSelect" class="sr-only">Preset 3D route</label>
-          <select id="presetRouteSelect">
+          <select id="presetRouteSelect" aria-label="Preset 3D route">
             <option value="">Quick Preset Route...</option>
           </select>
 
           <label for="routeStartSelect" class="sr-only">Route starting point</label>
-          <select id="routeStartSelect"></select>
+          <select id="routeStartSelect" aria-label="Route starting point"></select>
 
           <label for="routeDestSelect" class="sr-only">Route destination facility</label>
-          <select id="routeDestSelect"></select>
+          <select id="routeDestSelect" aria-label="Route destination facility"></select>
 
           <div class="action-row">
             <button id="showRouteBtn" class="primary" type="button">Show Route</button>
@@ -1965,6 +1965,11 @@
       panoGroup.visible = showPanos && hasGroundContext;
       panosBtn.disabled = !hasGroundContext;
       if (!panoGroup.visible) panoCard.classList.remove('visible');
+
+      const sel = facilities.find(f => f.id === selectedPinId);
+      if (sel && sel.floorKey !== 'OUTDOOR' && floorFilter !== 'ALL' && floorFilter !== sel.floorKey) {
+        facilityCard.classList.remove('visible');
+      }
 
       Object.entries(floorGroups).forEach(([fk, g]) => {
         g.position.y = floorElevation(fk);
