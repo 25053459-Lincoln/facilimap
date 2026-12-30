@@ -220,15 +220,6 @@ export const TOUR_STEPS = [
     onEnter: () => setInputValue(document.getElementById('report-description'), DEMO_DESC),
   },
   {
-    id: 'drag-pin-map',
-    phase: 'Phase 3',
-    view: 'report',
-    selector: '#report-pin-map',
-    title: 'Fine-Tune Pin Location',
-    body: 'Tap or drag on the 2D pin map to mark the exact fault spot — advances automatically.',
-    mode: 'pin-interact',
-  },
-  {
     id: 'photo-upload-info',
     phase: 'Phase 3',
     selector: '#report-photo-input',
