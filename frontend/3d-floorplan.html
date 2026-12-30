@@ -2357,12 +2357,15 @@
         return;
       }
       target.classList.add('tour-3d-pulse');
+      target.scrollIntoView?.({ block: 'center', behavior: 'instant' });
       positionTour3dLock(target);
-      setTimeout(() => {
-        if (activeTourLockControl === controlName) {
-          positionTour3dLock(resolveTour3dControl(activeTourLockControl));
-        }
-      }, 180);
+      [60, 200].forEach(ms => {
+        setTimeout(() => {
+          if (activeTourLockControl === controlName) {
+            positionTour3dLock(resolveTour3dControl(activeTourLockControl));
+          }
+        }, ms);
+      });
     }
 
     window.addEventListener('resize', () => {
@@ -2634,12 +2637,17 @@
     showRouteBtn.addEventListener('click', () => {
       const fallbackPreset = PRESET_3D_ROUTES.find(p => p.id === presetRouteSelect.value) || PRESET_3D_ROUTES[0];
       const startId = routeStartSelect.value || fallbackPreset?.startId || ROUTE_START_POINTS[0]?.id;
-      const destId = routeDestSelect.value || routeDestSelect.options[0]?.value || fallbackPreset?.facilityId;
-      if (!startId || !destId) return;
-      presetRouteSelect.value = '';
-      showRouteToDestination(startId, destId);
-      setTour3dHighlight('none');
-      emitTour3dEvent('showed-route');
+      const validDestOption = Array.from(routeDestSelect.options).find(o => o.value)?.value;
+      const destId = routeDestSelect.value || validDestOption || fallbackPreset?.facilityId || facilities[0]?.facility_id;
+      try {
+        if (startId && destId) {
+          presetRouteSelect.value = '';
+          showRouteToDestination(startId, destId);
+        }
+      } finally {
+        setTour3dHighlight('none');
+        emitTour3dEvent('showed-route');
+      }
     });
 
     clearRouteBtn.addEventListener('click', () => {
