@@ -2260,6 +2260,16 @@
 
     populateRoutingSelectors();
 
+    function emitTour3dEvent(eventName) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(
+          { source: 'facilimap-3d', type: 'tour-3d-event', event: eventName },
+          '*'
+        );
+      }
+    }
+    let tourOrbitEmitted = false;
+
     function setPanelCollapsed(collapsed) {
       leftPanel.classList.toggle('collapsed', collapsed);
       panelToggleBtn.setAttribute('aria-expanded', String(!collapsed));
@@ -2267,7 +2277,9 @@
     }
     setPanelCollapsed(true);
     panelToggleBtn.addEventListener('click', () => {
-      setPanelCollapsed(!leftPanel.classList.contains('collapsed'));
+      const willExpand = leftPanel.classList.contains('collapsed');
+      setPanelCollapsed(!willExpand);
+      if (willExpand) emitTour3dEvent('opened-controls');
     });
 
     const raycaster = new THREE.Raycaster();
@@ -2333,6 +2345,15 @@
 
     renderer.domElement.addEventListener('pointermove', e => {
       if (activePointers.size > 0) {
+        if (downPos && !tourOrbitEmitted) {
+          const dx = e.clientX - downPos.x;
+          const dy = e.clientY - downPos.y;
+          if (Math.hypot(dx, dy) >= 25) {
+            tourOrbitEmitted = true;
+            emitTour3dEvent('orbited');
+            setTimeout(() => { tourOrbitEmitted = false; }, 1200);
+          }
+        }
         hideHoverTip();
         return;
       }
@@ -2456,6 +2477,8 @@
           ? 'Showing all FCSIT floors + surroundings'
           : `Showing ${FLOORS[nextFloor].block} ${FLOORS[nextFloor].label} (${nextFloor})`;
         setFloorFilterUi(nextFloor);
+        if (nextFloor === 'B1') emitTour3dEvent('selected-b1');
+        if (nextFloor === 'ALL') emitTour3dEvent('selected-all');
       });
     });
 
@@ -2486,6 +2509,7 @@
       if (!startId || !destId) return;
       presetRouteSelect.value = '';
       showRouteToDestination(startId, destId);
+      emitTour3dEvent('showed-route');
     });
 
     clearRouteBtn.addEventListener('click', () => {
@@ -2587,6 +2611,16 @@
         } else if (data.action === 'select-floor' && data.floor) {
           const btn = document.querySelector(`[data-floor="${data.floor}"]`);
           if (btn) btn.click();
+        } else if (data.action === 'prepare-route') {
+          const preset = PRESET_3D_ROUTES[0];
+          if (preset) {
+            if (toggleBtn && toggleBtn.getAttribute('aria-expanded') === 'false') {
+              toggleBtn.click();
+            }
+            if (presetRouteSelect) presetRouteSelect.value = preset.id;
+            if (routeStartSelect) routeStartSelect.value = preset.startId;
+            if (routeDestSelect) routeDestSelect.value = String(preset.facilityId);
+          }
         } else if (data.action === 'show-route') {
           const preset = PRESET_3D_ROUTES[0];
           if (preset) showRouteToDestination(preset.startId, preset.facilityId, preset.id);

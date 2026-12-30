@@ -75,10 +75,13 @@ export const TOUR_STEPS = [
   {
     id: 'orbit-3d',
     phase: 'Phase 2',
+    view: 'map',
+    mapMode: '3d',
     selector: '#map-3d-stage',
     title: 'Orbit the 3D Campus',
-    body: 'Drag or swipe to rotate the 1:1 FCSIT 3D model, then tap Next.',
-    mode: 'swipe',
+    body: 'Drag or swipe on the 3D canvas to rotate the 1:1 FCSIT model — advances automatically once you orbit.',
+    mode: '3d-event',
+    expectedEvent: 'orbited',
     onEnter: () => {
       window.FaciliMapApp?.closeFacilityDetails?.();
       window.FaciliMapApp?.setMapMode?.('3d');
@@ -87,41 +90,47 @@ export const TOUR_STEPS = [
   {
     id: 'open-3d-controls',
     phase: 'Phase 2',
+    view: 'map',
+    mapMode: '3d',
     selector: '#map-3d-stage',
     title: 'Open 3D Controls',
-    body: 'We expanded 3D Controls so you can pick floors, filter pins, or launch routes.',
-    mode: 'next',
-    onEnter: () => postTo3D('open-controls'),
+    body: 'Tap the "3D Controls" button inside the 3D map to expand floor filters and routing.',
+    mode: '3d-event',
+    expectedEvent: 'opened-controls',
   },
   {
     id: 'select-b1',
     phase: 'Phase 2',
+    view: 'map',
+    mapMode: '3d',
     selector: '#map-3d-stage',
     title: 'Single-Floor View (B1)',
-    body: 'Switched to Block B Level 1 — notice the exact room labels (DK1/DK2, BT1–BT5, MM3–MM6).',
-    mode: 'next',
-    onEnter: () => postTo3D('select-floor', { floor: 'B1' }),
+    body: 'Tap the B1 floor button in 3D Controls to inspect Block B Level 1.',
+    mode: '3d-event',
+    expectedEvent: 'selected-b1',
   },
   {
     id: 'select-all',
     phase: 'Phase 2',
+    view: 'map',
+    mapMode: '3d',
     selector: '#map-3d-stage',
     title: 'All 6 Split-Level Floors',
-    body: 'Back to overview showing real split levels (B2 = A1, B3 = A2) and both bridges.',
-    mode: 'next',
-    onEnter: () => {
-      postTo3D('select-floor', { floor: 'ALL' });
-      postTo3D('close-controls');
-    },
+    body: 'Tap the All button to return to the full 6-floor split-level overview.',
+    mode: '3d-event',
+    expectedEvent: 'selected-all',
   },
   {
     id: 'show-3d-route',
     phase: 'Phase 2',
+    view: 'map',
+    mapMode: '3d',
     selector: '#map-3d-stage',
     title: '3D Wayfinding Route',
-    body: 'A preset 3D path is now lit up across corridors & stairs — no indoor GPS needed.',
-    mode: 'next',
-    onEnter: () => postTo3D('show-route'),
+    body: 'A preset route is ready in 3D Controls — tap the green "Show Route" button to draw the path!',
+    mode: '3d-event',
+    expectedEvent: 'showed-route',
+    onEnter: () => postTo3D('prepare-route'),
   },
   {
     id: 'switch-2d',
@@ -181,10 +190,11 @@ export const TOUR_STEPS = [
   {
     id: 'drag-pin-map',
     phase: 'Phase 3',
+    view: 'report',
     selector: '#report-pin-map',
     title: 'Fine-Tune Pin Location',
-    body: 'Tap or drag on the 2D pin map to mark the exact fault spot, then tap Next.',
-    mode: 'swipe',
+    body: 'Tap or drag on the 2D pin map to mark the exact fault spot — advances automatically.',
+    mode: 'pin-interact',
   },
   {
     id: 'photo-upload-info',
@@ -439,14 +449,14 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     });
   }
 
-  function addBackButton(index) {
+  function addRestartButton(index) {
     if (index <= 0) return;
-    const backBtn = document.createElement('button');
-    backBtn.type = 'button';
-    backBtn.className = 'tour-secondary-btn';
-    backBtn.textContent = 'Back';
-    backBtn.addEventListener('click', () => showStep(index - 1));
-    actionsEl.appendChild(backBtn);
+    const restartBtn = document.createElement('button');
+    restartBtn.type = 'button';
+    restartBtn.className = 'tour-secondary-btn';
+    restartBtn.textContent = 'Restart';
+    restartBtn.addEventListener('click', () => start());
+    actionsEl.appendChild(restartBtn);
   }
 
   function showStep(index) {
@@ -459,6 +469,13 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
 
     activeIndex = index;
     const step = TOUR_STEPS[index];
+
+    if (step.view) {
+      switchView?.(step.view);
+    }
+    if (step.mapMode && window.FaciliMapApp?.setMapMode) {
+      window.FaciliMapApp.setMapMode(step.mapMode);
+    }
 
     if (step.prepare === 'ensure-map-panel' && window.innerWidth <= 768) {
       const toggle = document.getElementById('sheet-toggle-btn');
@@ -484,7 +501,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     positionSpotlight(target);
     setTimeout(scheduleReposition, 200);
 
-    addBackButton(index);
+    addRestartButton(index);
 
     if (step.mode === 'click' && target) {
       const onTargetClick = () => {
@@ -492,14 +509,28 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
       };
       target.addEventListener('click', onTargetClick, { once: true });
       activeCleanup = () => target.removeEventListener('click', onTargetClick);
-    } else if (step.mode === 'swipe') {
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button';
-      nextBtn.className = 'tour-primary-btn';
-      nextBtn.textContent = 'Next';
-      nextBtn.addEventListener('click', () => showStep(index + 1));
-      actionsEl.appendChild(nextBtn);
-    } else if (step.mode === 'next') {
+    } else if (step.mode === '3d-event') {
+      const onMessage = (e) => {
+        const d = e?.data;
+        if (d?.source === 'facilimap-3d' && d?.type === 'tour-3d-event' && d?.event === step.expectedEvent) {
+          setTimeout(() => showStep(index + 1), 320);
+        }
+      };
+      window.addEventListener('message', onMessage);
+      activeCleanup = () => window.removeEventListener('message', onMessage);
+    } else if (step.mode === 'pin-interact' && target) {
+      const onPinInteract = () => {
+        setTimeout(() => showStep(index + 1), 380);
+      };
+      target.addEventListener('pointerdown', onPinInteract, { once: true });
+      target.addEventListener('touchstart', onPinInteract, { once: true });
+      target.addEventListener('click', onPinInteract, { once: true });
+      activeCleanup = () => {
+        target.removeEventListener('pointerdown', onPinInteract);
+        target.removeEventListener('touchstart', onPinInteract);
+        target.removeEventListener('click', onPinInteract);
+      };
+    } else if (step.mode === 'swipe' || step.mode === 'next') {
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
       nextBtn.className = 'tour-primary-btn';
