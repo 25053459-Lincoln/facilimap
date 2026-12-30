@@ -914,6 +914,27 @@ export function createAdminDashboard({
     isAuthenticated,
     getAccessToken: () => adminState.session?.accessToken ?? '',
     handleUnauthorized,
+    async enterDemoPreview() {
+      const fallback = getFallbackFacilities();
+      adminState.session = {
+        accessToken: 'demo-preview',
+        user: { user_id: 'demo-admin', email: 'admin@facilimap.local', role: 'admin' },
+        expiresAt: null,
+        verified: true,
+        isDemoPreview: true,
+      };
+      adminState.facilities = Array.isArray(fallback) ? [...fallback] : [];
+      adminState.dataSource = 'preview';
+      closeLoginModal();
+      setBanner(
+        els.feedbackBanner,
+        'Prototype preview mode — showing sample FCSIT facilities for guided tour demonstration.',
+        'warning'
+      );
+      renderAuthState();
+      renderAll();
+      return true;
+    },
     closeTopModal() {
       if (closeExtraModal?.()) {
         return true;

@@ -31,6 +31,7 @@ import {
   escapeHtml,
 } from './pins.js';
 import { SAMPLE_FCSIT_FACILITIES } from './sampleFacilities.js';
+import { initGuidedTour } from './tour.js';
 
 const SEARCH_DEBOUNCE_MS = 220;
 
@@ -1111,6 +1112,11 @@ function bootstrap() {
     }),
     switchView: (viewName) => switchView(viewName, els),
   };
+
+  initGuidedTour({
+    adminDashboard: state.adminDashboard,
+    switchView: (viewName) => switchView(viewName, els),
+  });
 }
 
 document.addEventListener('DOMContentLoaded', bootstrap);
