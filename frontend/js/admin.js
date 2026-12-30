@@ -21,7 +21,11 @@ import {
   getStatusBadgeClass,
 } from './pins.js';
 
+import { isNetworkError } from './demoStore.js';
+
 export const ADMIN_SESSION_STORAGE_KEY = 'facilimap_admin_session_v1';
+export const DEMO_ADMIN_EMAIL = 'admin@facilimap.local';
+export const DEMO_ADMIN_PASSWORD = 'FaciliMapDemo2026!';
 
 /**
  * Normalize legacy/variant status values into T08/T22 lowercase status enums.
@@ -382,7 +386,8 @@ export function createAdminDashboard({
 
   function openLoginModal(message = '') {
     if (!els.loginModal) return;
-    if (els.loginPassword) els.loginPassword.value = '';
+    if (els.loginEmail) els.loginEmail.value = DEMO_ADMIN_EMAIL;
+    if (els.loginPassword) els.loginPassword.value = DEMO_ADMIN_PASSWORD;
     setBanner(els.loginError, message, message ? 'error' : 'info');
     els.loginModal.hidden = false;
     els.loginEmail?.focus?.();
@@ -610,6 +615,10 @@ export function createAdminDashboard({
       await loadFacilities();
       await onAuthenticated?.();
     } catch (error) {
+      if (isNetworkError(error)) {
+        await enterDemoPreview();
+        return true;
+      }
       setBanner(els.loginError, error?.message || 'Admin sign-in failed.', 'error');
     } finally {
       adminState.isSubmitting = false;
@@ -825,6 +834,29 @@ export function createAdminDashboard({
     });
   }
 
+  async function enterDemoPreview() {
+    const fallback = getFallbackFacilities();
+    adminState.session = {
+      accessToken: 'demo-preview',
+      user: { user_id: 'demo-admin', email: DEMO_ADMIN_EMAIL, role: 'admin' },
+      expiresAt: null,
+      verified: true,
+      isDemoPreview: true,
+    };
+    adminState.facilities = Array.isArray(fallback) ? [...fallback] : [];
+    adminState.dataSource = 'preview';
+    closeLoginModal();
+    setBanner(
+      els.feedbackBanner,
+      'Prototype preview mode — showing sample FCSIT facilities & demo review queue.',
+      'warning'
+    );
+    renderAuthState();
+    renderAll();
+    await onAuthenticated?.();
+    return true;
+  }
+
   // Bind UI event listeners
   els.openLoginBtn?.addEventListener?.('click', () => openLoginModal());
   els.gateLoginBtn?.addEventListener?.('click', () => openLoginModal());
@@ -914,27 +946,7 @@ export function createAdminDashboard({
     isAuthenticated,
     getAccessToken: () => adminState.session?.accessToken ?? '',
     handleUnauthorized,
-    async enterDemoPreview() {
-      const fallback = getFallbackFacilities();
-      adminState.session = {
-        accessToken: 'demo-preview',
-        user: { user_id: 'demo-admin', email: 'admin@facilimap.local', role: 'admin' },
-        expiresAt: null,
-        verified: true,
-        isDemoPreview: true,
-      };
-      adminState.facilities = Array.isArray(fallback) ? [...fallback] : [];
-      adminState.dataSource = 'preview';
-      closeLoginModal();
-      setBanner(
-        els.feedbackBanner,
-        'Prototype preview mode — showing sample FCSIT facilities for guided tour demonstration.',
-        'warning'
-      );
-      renderAuthState();
-      renderAll();
-      return true;
-    },
+    enterDemoPreview,
     closeTopModal() {
       if (closeExtraModal?.()) {
         return true;

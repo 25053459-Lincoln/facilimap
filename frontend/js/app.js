@@ -791,8 +791,9 @@ function initViewSwitcher(els) {
   state.viewSwitcher = switcher;
 
   const initialModeParam = new URLSearchParams(window.location.search).get('mode');
-  if (normalizeMapMode(initialModeParam) === MAP_MODES.THREE_D) {
-    switcher.setMode(MAP_MODES.THREE_D, { source: 'url' });
+  const force2d = initialModeParam !== null && normalizeMapMode(initialModeParam) === MAP_MODES.TWO_D && String(initialModeParam).trim().toLowerCase() === MAP_MODES.TWO_D;
+  if (!force2d) {
+    switcher.setMode(MAP_MODES.THREE_D, { source: initialModeParam ? 'url' : 'default' });
   }
 
   return switcher;

@@ -16,11 +16,13 @@ test('tour module exports TOUR_STEPS and initGuidedTour', () => {
 
 test('all guided tour target IDs and trigger button exist in index.html', () => {
   assert.ok(html.includes('id="tour-start-btn"'), 'missing #tour-start-btn in index.html');
-  assert.ok(html.includes('id="category-chips"'), 'missing #category-chips');
-  assert.ok(html.includes('data-map-mode="3d"'), 'missing 3D mode switch button');
+  assert.ok(html.includes('id="facility-list"'), 'missing #facility-list');
   assert.ok(html.includes('id="map-3d-stage"'), 'missing #map-3d-stage');
+  assert.ok(html.includes('id="floorplan-3d-frame"'), 'missing #floorplan-3d-frame');
   assert.ok(html.includes('data-view-target="report"'), 'missing report nav target');
+  assert.ok(html.includes('id="btn-submit-report"'), 'missing #btn-submit-report');
   assert.ok(html.includes('data-view-target="my-reports"'), 'missing my-reports nav target');
   assert.ok(html.includes('data-view-target="admin"'), 'missing admin nav target');
-  assert.ok(html.includes('id="admin-login-form"'), 'missing #admin-login-form');
+  assert.ok(html.includes('id="admin-login-submit-btn"'), 'missing #admin-login-submit-btn');
+  assert.ok(html.includes('data-admin-tab="queue"'), 'missing queue admin tab');
 });

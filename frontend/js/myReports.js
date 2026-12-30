@@ -1,6 +1,7 @@
 import { fetchMyReportPhoto, fetchMyReports } from './api.js';
 import { formatVerificationTimestamp } from './detailModal.js';
 import { formatReportStatusLabel, getReportStatusBadgeClass } from './reviewQueue.js';
+import { isNetworkError, loadDemoReports } from './demoStore.js';
 
 const REVIEW_STAGES = [
   ['pending', 'Submitted'],
@@ -174,8 +175,14 @@ export function createMyReports({ els, apiBaseUrl, getReporterToken }) {
       reports = result;
       els.filter.disabled = reports.length === 0;
       render();
-    } catch {
+    } catch (error) {
       if (!request.signal.aborted) {
+        if (isNetworkError(error)) {
+          reports = loadDemoReports();
+          els.filter.disabled = reports.length === 0;
+          render();
+          return;
+        }
         showFeedback('Could not load your reports. Select Refresh reports to try again.', true);
       }
     } finally {

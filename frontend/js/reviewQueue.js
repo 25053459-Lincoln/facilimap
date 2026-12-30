@@ -11,6 +11,7 @@ import {
 } from './api.js';
 import { formatVerificationTimestamp } from './detailModal.js';
 import { escapeHtml } from './pins.js';
+import { isNetworkError, loadDemoReports, updateDemoReportStatus } from './demoStore.js';
 
 export function normalizeReportStatus(status) {
   const clean = String(status ?? '').trim().toLowerCase();
@@ -303,6 +304,12 @@ export function createAdminReviewQueue({
       return [];
     }
 
+    if (token === 'demo-preview') {
+      queueState.reports = loadDemoReports();
+      renderQueue();
+      return queueState.reports;
+    }
+
     queueState.isLoading = true;
     setFeedback(els.feedbackBanner, '');
 
@@ -316,6 +323,16 @@ export function createAdminReviewQueue({
         closePhotoPreview();
         onUnauthorized?.();
         return [];
+      }
+      if (isNetworkError(error)) {
+        queueState.reports = loadDemoReports();
+        renderQueue();
+        setFeedback(
+          els.feedbackBanner,
+          'Prototype preview mode — showing demo review queue reports.',
+          'warning'
+        );
+        return queueState.reports;
       }
       queueState.reports = [];
       renderQueue();
@@ -415,6 +432,23 @@ export function createAdminReviewQueue({
         'warning'
       );
       return null;
+    }
+
+    if (token === 'demo-preview') {
+      const updated = updateDemoReportStatus(reportId, nextStatus, 'demo-admin');
+      if (updated) {
+        queueState.reports = queueState.reports.map((item) =>
+          String(item.report_id) === key ? updated : item
+        );
+        renderQueue();
+        setFeedback(
+          els.feedbackBanner,
+          `Report #${key} updated to ${formatReportStatusLabel(nextStatus)} (prototype preview).`,
+          'success'
+        );
+        await onStatusUpdated?.(updated);
+      }
+      return updated;
     }
 
     queueState.busyReportIds.add(key);

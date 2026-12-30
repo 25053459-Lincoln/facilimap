@@ -9,6 +9,7 @@ import {
   validateReportPhoto,
 } from './api.js';
 import { escapeHtml, getMarkerAccessibleName } from './pins.js';
+import { addDemoReport, isNetworkError } from './demoStore.js';
 import {
   loadReportedPinDraft,
   normalizeReportedCoords,
@@ -424,6 +425,38 @@ export function createReportFormController({
       await onReportSubmitted?.(result);
       return result;
     } catch (error) {
+      if (isNetworkError(error)) {
+        const facilities = Array.isArray(getFacilities()) ? getFacilities() : [];
+        const matched = reportInput.facility_id
+          ? facilities.find((f) => String(f.facility_id) === String(reportInput.facility_id))
+          : null;
+        const result = addDemoReport(reportInput, {
+          reporterToken: reportState.reporterToken,
+          facilityName: matched ? getMarkerAccessibleName(matched) : '',
+        });
+        reportState.receipts = [
+          {
+            report_id: result.report_id,
+            status: result.status,
+            facility_id: reportInput.facility_id,
+            custom_location: reportInput.custom_location,
+            description: String(reportInput.description).trim(),
+          },
+          ...reportState.receipts,
+        ].slice(0, 5);
+        renderReceipts();
+        if (els.descriptionInput) els.descriptionInput.value = '';
+        if (els.customLocationInput && !reportInput.facility_id) els.customLocationInput.value = '';
+        if (els.pdpaConsent) els.pdpaConsent.checked = false;
+        clearPhoto();
+        setBanner(
+          els.feedbackBanner,
+          `Issue report #${result.report_id} saved in preview mode (visible in My Reports & Admin Review Queue).`,
+          'success'
+        );
+        await onReportSubmitted?.(result);
+        return result;
+      }
       setBanner(
         els.feedbackBanner,
         error?.message || 'Unable to submit issue report right now.',

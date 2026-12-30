@@ -2571,6 +2571,13 @@
         applyLiveFacilities(data.facilities);
       } else if (data.type === 'select-facility') {
         selectExternalFacility(data);
+      } else if (data.type === 'show-route') {
+        const preset =
+          PRESET_3D_ROUTES.find(p => p.id === data.presetId) ||
+          PRESET_3D_ROUTES[0];
+        if (preset) {
+          showRouteToDestination(preset.startId, preset.facilityId, preset.id);
+        }
       }
     });
 

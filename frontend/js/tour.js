@@ -7,61 +7,63 @@
 const STORAGE_KEY = 'facilimap_tour_done';
 const DEMO_EMAIL = 'admin@facilimap.local';
 const DEMO_PASS = 'FaciliMapDemo2026!';
+const DEMO_REPORT_DESC = 'Low water pressure at Block A L1 dispenser';
 
 export const TOUR_STEPS = [
   {
-    id: 'filter-water',
-    selector: '#category-chips [data-category="water_dispenser"]',
-    title: '1. Filter Facilities',
-    body: 'Tap Water Dispenser to filter drinking water spots across FCSIT.',
+    id: 'inspect-facility',
+    selector: '#facility-list .facility-card .card-details-link',
+    fallbackSelector: '#facility-list .facility-card',
+    title: '1. Inspect a Facility',
+    body: 'Tap View Details on the first facility card to inspect its hours, status, and verification info.',
     mode: 'click',
     prepare: 'ensure-map-panel',
   },
   {
-    id: 'switch-3d',
-    selector: '.mode-switch-btn[data-map-mode="3d"]',
-    title: '2. Switch to 3D Floorplan',
-    body: 'Click 3D Floorplan to explore all 6 split-level floors of Blocks A & B.',
-    mode: 'click',
-  },
-  {
-    id: 'explore-3d',
+    id: 'orbit-3d',
     selector: '#map-3d-stage',
-    title: '3. Explore the 3D Campus',
-    body: 'Drag to orbit the 1:1 FCSIT model, or open 3D Controls to switch floors & routes.',
-    mode: 'next',
+    title: '2. Orbit the 3D Campus',
+    body: 'Drag or swipe inside the 3D viewport to orbit all 6 split-level floors of FCSIT Blocks A & B.',
+    mode: 'orbit',
   },
   {
-    id: 'open-report',
+    id: 'route-3d',
+    selector: '#map-3d-stage',
+    title: '3. Show a 3D Wayfinding Route',
+    body: 'Tap Show Sample Route to highlight a glowing 3D path from the entrance to a facility pin.',
+    mode: 'route',
+  },
+  {
+    id: 'report-issue',
     selector: '.desktop-nav [data-view-target="report"]',
     fallbackSelector: '[data-view-target="report"]',
-    title: '4. Report an Issue',
-    body: 'Click Report Issue to try anonymous pin-based reporting with PDPA 2010 consent.',
-    mode: 'click',
+    title: '4. Report an Issue (Auto-Filled)',
+    body: 'Click Report Issue — we will pre-fill a demo report with PDPA 2010 consent so you can submit in one tap.',
+    mode: 'report-flow',
   },
   {
     id: 'open-my-reports',
     selector: '.desktop-nav [data-view-target="my-reports"]',
     fallbackSelector: '[data-view-target="my-reports"]',
-    title: '5. Track Your Reports',
-    body: 'Click My Reports to track submitted tickets anonymously without logging in.',
+    title: '5. Track in My Reports',
+    body: 'Click My Reports to see your newly submitted ticket tracked anonymously as Submitted.',
     mode: 'click',
   },
   {
     id: 'open-admin',
     selector: '.desktop-nav [data-view-target="admin"]',
     fallbackSelector: '[data-view-target="admin"]',
-    title: '6. Admin Dashboard',
-    body: 'Click Admin Dashboard to preview the administrator verification workflow.',
-    mode: 'click',
+    title: '6. Admin Sign-In (Pre-Filled)',
+    body: 'Click Admin Dashboard — demo credentials are already pre-filled so you can sign in with one click.',
+    mode: 'admin-signin',
   },
   {
-    id: 'admin-demo',
-    selector: '#admin-login-form',
-    fallbackSelector: '#view-admin',
-    title: '7. Prototype Admin Sign-In',
-    body: `Use demo credentials (${DEMO_EMAIL} / ${DEMO_PASS}) or tap Demo Login & Preview to inspect the dashboard.`,
-    mode: 'admin-demo',
+    id: 'resolve-report',
+    selector: '[data-admin-tab="queue"]',
+    fallbackSelector: '.queue-transition-group .btn',
+    title: '7. Solve the Report in Review Queue',
+    body: 'Open Review Queue and click Verify or Resolve to watch the report status update live.',
+    mode: 'resolve-report',
   },
 ];
 
@@ -95,6 +97,39 @@ function markDone() {
     window.localStorage.setItem(STORAGE_KEY, '1');
   } catch {
     // Ignore storage errors in restricted contexts
+  }
+}
+
+function prefillDemoReport() {
+  const select = document.getElementById('report-facility-select');
+  if (select && select.options && select.options.length > 1) {
+    const waterOpt = Array.from(select.options).find((o) =>
+      /water|dispenser/i.test(o.textContent || '')
+    );
+    select.value = waterOpt ? waterOpt.value : select.options[1].value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  const desc = document.getElementById('report-description');
+  if (desc) {
+    desc.value = DEMO_REPORT_DESC;
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  const pdpa = document.getElementById('report-pdpa-consent');
+  if (pdpa) {
+    pdpa.checked = true;
+    pdpa.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+
+function postShowRouteTo3D() {
+  const frame = document.getElementById('floorplan-3d-frame');
+  const win = frame?.contentWindow;
+  if (!win || typeof win.postMessage !== 'function') return false;
+  try {
+    win.postMessage({ source: 'facilimap-shell', type: 'show-route' }, '*');
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -158,13 +193,30 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     markDone();
   }
 
+  function showFinishCard() {
+    clearStepListener();
+    badgeEl.textContent = 'Done';
+    titleEl.textContent = 'Prototype Tour Complete';
+    bodyEl.textContent = 'You inspected a facility, explored 3D wayfinding, submitted a report, tracked it, and resolved it as an admin.';
+    actionsEl.innerHTML = '';
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = 'tour-primary-btn';
+    doneBtn.textContent = 'Finish Tour';
+    doneBtn.addEventListener('click', () => {
+      finish();
+      switchView?.('map');
+    });
+    actionsEl.appendChild(doneBtn);
+    positionSpotlight(document.getElementById('view-admin'));
+  }
+
   function positionSpotlight(target) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const pad = 6;
 
     if (!target || !isVisible(target)) {
-      // Dim whole screen softly if target isn't visible
       blockers[0].style.cssText = `top:0;left:0;width:${vw}px;height:${vh}px;`;
       blockers[1].style.cssText = 'width:0;height:0;';
       blockers[2].style.cssText = 'width:0;height:0;';
@@ -192,7 +244,6 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     ring.style.width = `${Math.max(0, right - left)}px`;
     ring.style.height = `${Math.max(0, bottom - top)}px`;
 
-    // Position card cleanly without clipping viewport
     if (vw <= 640) {
       card.style.top = 'auto';
       card.style.bottom = '16px';
@@ -227,6 +278,16 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     });
   }
 
+  function addButton(label, onClick, className = 'tour-primary-btn') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = className;
+    btn.textContent = label;
+    btn.addEventListener('click', onClick);
+    actionsEl.appendChild(btn);
+    return btn;
+  }
+
   function showStep(index) {
     clearStepListener();
     if (index >= TOUR_STEPS.length) {
@@ -256,47 +317,80 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
     setTimeout(scheduleReposition, 180);
 
     if (step.mode === 'click' && target) {
-      const onTargetClick = () => {
-        setTimeout(() => showStep(index + 1), 260);
-      };
+      const onTargetClick = () => setTimeout(() => showStep(index + 1), 260);
       target.addEventListener('click', onTargetClick, { once: true });
       activeCleanup = () => target.removeEventListener('click', onTargetClick);
-    } else if (step.mode === 'next') {
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button';
-      nextBtn.className = 'tour-primary-btn';
-      nextBtn.textContent = 'Next';
-      nextBtn.addEventListener('click', () => showStep(index + 1));
-      actionsEl.appendChild(nextBtn);
-    } else if (step.mode === 'admin-demo') {
-      const demoBtn = document.createElement('button');
-      demoBtn.type = 'button';
-      demoBtn.className = 'tour-primary-btn';
-      demoBtn.textContent = 'Demo Login & Preview';
-      demoBtn.addEventListener('click', async () => {
-        const emailInput = document.getElementById('admin-login-email');
-        const passInput = document.getElementById('admin-login-password');
-        if (emailInput) emailInput.value = DEMO_EMAIL;
-        if (passInput) passInput.value = DEMO_PASS;
-        if (adminDashboard?.enterDemoPreview) {
-          await adminDashboard.enterDemoPreview();
-        }
-        badgeEl.textContent = 'Done';
-        titleEl.textContent = 'Prototype Tour Complete';
-        bodyEl.textContent = 'You are viewing the Admin Dashboard in prototype preview mode (no live backend needed).';
-        actionsEl.innerHTML = '';
-        const doneBtn = document.createElement('button');
-        doneBtn.type = 'button';
-        doneBtn.className = 'tour-primary-btn';
-        doneBtn.textContent = 'Finish Tour';
-        doneBtn.addEventListener('click', () => {
-          finish();
-          switchView?.('map');
-        });
-        actionsEl.appendChild(doneBtn);
-        positionSpotlight(document.getElementById('view-admin'));
+    } else if (step.mode === 'orbit') {
+      const advance = () => showStep(index + 1);
+      addButton('Next', advance);
+      if (target) {
+        const onInteract = () => setTimeout(advance, 500);
+        target.addEventListener('pointerdown', onInteract, { once: true });
+        target.addEventListener('touchstart', onInteract, { once: true });
+        activeCleanup = () => {
+          target.removeEventListener('pointerdown', onInteract);
+          target.removeEventListener('touchstart', onInteract);
+        };
+      }
+    } else if (step.mode === 'route') {
+      addButton('Show Sample Route', () => {
+        postShowRouteTo3D();
+        bodyEl.textContent = 'Glowing 3D route rendered! Tap Next when ready to report an issue.';
       });
-      actionsEl.appendChild(demoBtn);
+      addButton('Next', () => showStep(index + 1));
+    } else if (step.mode === 'report-flow' && target) {
+      const onNavClick = () => {
+        setTimeout(() => {
+          prefillDemoReport();
+          const submitBtn = document.getElementById('btn-submit-report');
+          bodyEl.textContent = 'Demo report pre-filled with PDPA 2010 consent. Click Submit Issue Report to save it.';
+          positionSpotlight(submitBtn);
+          if (submitBtn) {
+            const onSubmit = () => setTimeout(() => showStep(index + 1), 400);
+            submitBtn.addEventListener('click', onSubmit, { once: true });
+            activeCleanup = () => submitBtn.removeEventListener('click', onSubmit);
+          }
+          addButton('Next', () => showStep(index + 1));
+        }, 280);
+      };
+      target.addEventListener('click', onNavClick, { once: true });
+      activeCleanup = () => target.removeEventListener('click', onNavClick);
+    } else if (step.mode === 'admin-signin' && target) {
+      const onAdminClick = () => {
+        setTimeout(() => {
+          const emailInput = document.getElementById('admin-login-email');
+          const passInput = document.getElementById('admin-login-password');
+          if (emailInput) emailInput.value = DEMO_EMAIL;
+          if (passInput) passInput.value = DEMO_PASS;
+          const submitBtn = document.getElementById('admin-login-submit-btn');
+          bodyEl.textContent = `Demo credentials (${DEMO_EMAIL}) are pre-filled. Click Sign In to open the dashboard.`;
+          positionSpotlight(submitBtn || document.getElementById('admin-login-form'));
+          if (submitBtn) {
+            const onSignIn = () => setTimeout(() => showStep(index + 1), 450);
+            submitBtn.addEventListener('click', onSignIn, { once: true });
+            activeCleanup = () => submitBtn.removeEventListener('click', onSignIn);
+          }
+        }, 280);
+      };
+      target.addEventListener('click', onAdminClick, { once: true });
+      activeCleanup = () => target.removeEventListener('click', onAdminClick);
+    } else if (step.mode === 'resolve-report') {
+      adminDashboard?.setActiveTab?.('queue');
+      setTimeout(() => {
+        const queueTab = document.querySelector('[data-admin-tab="queue"]');
+        const actionBtn = document.querySelector('.queue-transition-group .btn:not([disabled])');
+        const highlight = actionBtn || queueTab;
+        if (actionBtn) {
+          bodyEl.textContent = 'Click Verify or Resolve on a report to update its status live in the Review Queue.';
+          const onAction = () => setTimeout(showFinishCard, 450);
+          actionBtn.addEventListener('click', onAction, { once: true });
+          activeCleanup = () => actionBtn.removeEventListener('click', onAction);
+        }
+        positionSpotlight(highlight);
+      }, 320);
+      addButton('Finish Tour', showFinishCard);
+    } else {
+      addButton('Next', () => showStep(index + 1));
     }
   }
 
