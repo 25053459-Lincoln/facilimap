@@ -144,6 +144,31 @@ export const TOUR_STEPS = [
     },
   },
   {
+    id: 'inspect-3d-route',
+    phase: 'Phase 2',
+    view: 'map',
+    mapMode: '3d',
+    selector: '#map-3d-stage',
+    title: 'Inspect 3D Route Summary',
+    body: 'Notice the glowing 3D path across corridors and stairs, plus the estimated route distance and floor steps inside 3D Controls.',
+    mode: 'next',
+    onEnter: () => postTo3D('highlight-control', { control: 'none' }),
+  },
+  {
+    id: 'clear-3d-route',
+    phase: 'Phase 2',
+    view: 'map',
+    mapMode: '3d',
+    selector: '#map-3d-stage',
+    title: 'Clear Active Route',
+    body: 'We cleared the route so the 3D campus stays clean for browsing. Tap Next to see the 2D fallback.',
+    mode: 'next',
+    onEnter: () => {
+      postTo3D('clear-route');
+      postTo3D('close-controls');
+    },
+  },
+  {
     id: 'switch-2d',
     phase: 'Phase 2',
     selector: '.mode-switch-btn[data-map-mode="2d"]',

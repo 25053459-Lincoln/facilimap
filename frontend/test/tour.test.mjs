@@ -8,10 +8,10 @@ import { TOUR_STEPS, initGuidedTour } from '../js/tour.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 
-test('tour module exports 25-step TOUR_STEPS and initGuidedTour', () => {
+test('tour module exports 27-step TOUR_STEPS and initGuidedTour', () => {
   assert.equal(typeof initGuidedTour, 'function');
   assert.ok(Array.isArray(TOUR_STEPS));
-  assert.equal(TOUR_STEPS.length, 25);
+  assert.equal(TOUR_STEPS.length, 27);
 });
 
 test('all guided tour target IDs and trigger button exist in index.html', () => {
