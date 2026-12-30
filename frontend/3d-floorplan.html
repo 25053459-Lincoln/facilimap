@@ -2272,6 +2272,9 @@
       );
       if (!match) return;
 
+      if (activeRouteFloors && match.floorKey && match.floorKey !== 'OUTDOOR' && !activeRouteFloors.has(match.floorKey)) {
+        clearActiveRoute();
+      }
       selectedPinId = match.id;
       if (categoryFilter !== 'ALL' && categoryFilter !== match.category) {
         categoryFilter = 'ALL';
