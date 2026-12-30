@@ -74,6 +74,16 @@
       height: 100dvh;
     }
 
+    .tour-3d-pulse {
+      position: relative;
+      z-index: 20;
+      box-shadow: 0 0 0 3px #2563eb, 0 0 18px rgba(37, 99, 235, 0.85) !important;
+      animation: tour-3d-pulse-anim 1.3s ease-in-out infinite;
+    }
+    @keyframes tour-3d-pulse-anim {
+      0%, 100% { box-shadow: 0 0 0 3px #2563eb, 0 0 10px rgba(37, 99, 235, 0.55); }
+      50% { box-shadow: 0 0 0 5px #60a5fa, 0 0 22px rgba(59, 130, 246, 0.95); }
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -2268,7 +2278,36 @@
         );
       }
     }
+    function setTour3dHighlight(controlName) {
+      document.querySelectorAll('.tour-3d-pulse').forEach(el => el.classList.remove('tour-3d-pulse'));
+      if (!controlName || controlName === 'none') return;
+      let target = null;
+      if (controlName === 'panelToggleBtn') target = document.getElementById('panelToggleBtn');
+      else if (controlName === 'showRouteBtn') target = document.getElementById('showRouteBtn');
+      else if (controlName.startsWith('floor-')) {
+        const fl = controlName.slice(6);
+        target = document.querySelector(`.fl-btn[data-floor="${fl}"]`);
+      }
+      if (target) target.classList.add('tour-3d-pulse');
+    }
     let tourOrbitEmitted = false;
+    let tourDragStart = null;
+    document.addEventListener('pointerdown', e => {
+      if (e.target === renderer.domElement || e.target?.closest?.('canvas')) {
+        tourDragStart = { x: e.clientX, y: e.clientY };
+      }
+    }, { capture: true });
+    document.addEventListener('pointermove', e => {
+      if (!tourDragStart || tourOrbitEmitted) return;
+      if (Math.hypot(e.clientX - tourDragStart.x, e.clientY - tourDragStart.y) >= 12) {
+        tourOrbitEmitted = true;
+        tourDragStart = null;
+        emitTour3dEvent('orbited');
+        setTimeout(() => { tourOrbitEmitted = false; }, 1200);
+      }
+    }, { capture: true });
+    document.addEventListener('pointerup', () => { tourDragStart = null; }, { capture: true });
+    document.addEventListener('pointercancel', () => { tourDragStart = null; }, { capture: true });
 
     function setPanelCollapsed(collapsed) {
       leftPanel.classList.toggle('collapsed', collapsed);
@@ -2279,7 +2318,10 @@
     panelToggleBtn.addEventListener('click', () => {
       const willExpand = leftPanel.classList.contains('collapsed');
       setPanelCollapsed(!willExpand);
-      if (willExpand) emitTour3dEvent('opened-controls');
+      if (willExpand) {
+        setTour3dHighlight('none');
+        emitTour3dEvent('opened-controls');
+      }
     });
 
     const raycaster = new THREE.Raycaster();
@@ -2477,8 +2519,14 @@
           ? 'Showing all FCSIT floors + surroundings'
           : `Showing ${FLOORS[nextFloor].block} ${FLOORS[nextFloor].label} (${nextFloor})`;
         setFloorFilterUi(nextFloor);
-        if (nextFloor === 'B1') emitTour3dEvent('selected-b1');
-        if (nextFloor === 'ALL') emitTour3dEvent('selected-all');
+        if (nextFloor === 'B1') {
+          setTour3dHighlight('none');
+          emitTour3dEvent('selected-b1');
+        }
+        if (nextFloor === 'ALL') {
+          setTour3dHighlight('none');
+          emitTour3dEvent('selected-all');
+        }
       });
     });
 
@@ -2509,6 +2557,7 @@
       if (!startId || !destId) return;
       presetRouteSelect.value = '';
       showRouteToDestination(startId, destId);
+      setTour3dHighlight('none');
       emitTour3dEvent('showed-route');
     });
 
@@ -2611,6 +2660,8 @@
         } else if (data.action === 'select-floor' && data.floor) {
           const btn = document.querySelector(`[data-floor="${data.floor}"]`);
           if (btn) btn.click();
+        } else if (data.action === 'highlight-control') {
+          setTour3dHighlight(data.control);
         } else if (data.action === 'prepare-route') {
           const preset = PRESET_3D_ROUTES[0];
           if (preset) {

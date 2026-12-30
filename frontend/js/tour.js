@@ -10,7 +10,7 @@ const DEMO_PASS = 'FaciliMapDemo2026!';
 const DEMO_DESC = 'Low water pressure at Block A L1 dispenser (demo report).';
 
 function postTo3D(action, extra = {}) {
-  const iframe = document.getElementById('map-3d-iframe');
+  const iframe = document.getElementById('floorplan-3d-frame');
   if (!iframe?.contentWindow) return;
   iframe.contentWindow.postMessage(
     { source: 'facilimap-shell', type: 'tour-3d-action', action, ...extra },
@@ -85,6 +85,7 @@ export const TOUR_STEPS = [
     onEnter: () => {
       window.FaciliMapApp?.closeFacilityDetails?.();
       window.FaciliMapApp?.setMapMode?.('3d');
+      postTo3D('highlight-control', { control: 'none' });
     },
   },
   {
@@ -94,9 +95,10 @@ export const TOUR_STEPS = [
     mapMode: '3d',
     selector: '#map-3d-stage',
     title: 'Open 3D Controls',
-    body: 'Tap the "3D Controls" button inside the 3D map to expand floor filters and routing.',
+    body: 'Tap the pulsing "3D Controls" button in the top-left of the 3D map to expand floor filters and routing.',
     mode: '3d-event',
     expectedEvent: 'opened-controls',
+    onEnter: () => postTo3D('highlight-control', { control: 'panelToggleBtn' }),
   },
   {
     id: 'select-b1',
@@ -105,9 +107,10 @@ export const TOUR_STEPS = [
     mapMode: '3d',
     selector: '#map-3d-stage',
     title: 'Single-Floor View (B1)',
-    body: 'Tap the B1 floor button in 3D Controls to inspect Block B Level 1.',
+    body: 'Tap the pulsing B1 floor button in 3D Controls to inspect Block B Level 1.',
     mode: '3d-event',
     expectedEvent: 'selected-b1',
+    onEnter: () => postTo3D('highlight-control', { control: 'floor-B1' }),
   },
   {
     id: 'select-all',
@@ -116,9 +119,10 @@ export const TOUR_STEPS = [
     mapMode: '3d',
     selector: '#map-3d-stage',
     title: 'All 6 Split-Level Floors',
-    body: 'Tap the All button to return to the full 6-floor split-level overview.',
+    body: 'Tap the pulsing All button to return to the full 6-floor split-level overview.',
     mode: '3d-event',
     expectedEvent: 'selected-all',
+    onEnter: () => postTo3D('highlight-control', { control: 'floor-ALL' }),
   },
   {
     id: 'show-3d-route',
@@ -127,10 +131,13 @@ export const TOUR_STEPS = [
     mapMode: '3d',
     selector: '#map-3d-stage',
     title: '3D Wayfinding Route',
-    body: 'A preset route is ready in 3D Controls — tap the green "Show Route" button to draw the path!',
+    body: 'A preset route is ready in 3D Controls — tap the pulsing green "Show Route" button to draw the path!',
     mode: '3d-event',
     expectedEvent: 'showed-route',
-    onEnter: () => postTo3D('prepare-route'),
+    onEnter: () => {
+      postTo3D('prepare-route');
+      postTo3D('highlight-control', { control: 'showRouteBtn' });
+    },
   },
   {
     id: 'switch-2d',
@@ -139,7 +146,10 @@ export const TOUR_STEPS = [
     title: '2D Map Fallback',
     body: 'Tap 2D Map to inspect the Leaflet/OpenStreetMap view used for GPS & WebGL fallback.',
     mode: 'click',
-    onEnter: () => postTo3D('clear-route'),
+    onEnter: () => {
+      postTo3D('highlight-control', { control: 'none' });
+      postTo3D('clear-route');
+    },
   },
   {
     id: 'switch-back-3d',
@@ -420,6 +430,14 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
       card.style.bottom = '16px';
       card.style.left = '12px';
       card.style.right = '12px';
+      return;
+    }
+
+    if (target.id === 'map-3d-stage' || (bottom - top) > vh * 0.6) {
+      card.style.top = 'auto';
+      card.style.left = 'auto';
+      card.style.bottom = '18px';
+      card.style.right = '18px';
       return;
     }
 
