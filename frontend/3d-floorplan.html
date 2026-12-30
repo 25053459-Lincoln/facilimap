@@ -1321,6 +1321,7 @@
     }
 
     const floorGroups = {};
+    let activeRouteFloors = null;
     const bridgeGroup = new THREE.Group();
     scene.add(bridgeGroup);
     const contextGroup = new THREE.Group();
@@ -1967,7 +1968,8 @@
 
       Object.entries(floorGroups).forEach(([fk, g]) => {
         g.position.y = floorElevation(fk);
-        g.visible = floorFilter === 'ALL' || floorFilter === fk;
+        const routeMatch = !activeRouteFloors || activeRouteFloors.size === 0 || activeRouteFloors.has(fk);
+        g.visible = (floorFilter === 'ALL' && routeMatch) || floorFilter === fk;
       });
       updateBridges();
       labelsDirty = true;
@@ -2143,9 +2145,11 @@
 
     function clearActiveRoute() {
       activeRoute = null;
+      activeRouteFloors = null;
       disposeRouteGroup();
       renderRouteSummary(null);
       presetRouteSelect.value = '';
+      syncVisibility();
       requestRender();
     }
 
@@ -2173,6 +2177,8 @@
       }
 
       activeRoute = route;
+      activeRouteFloors = new Set((route.floorsVisited || []).filter(fk => fk && fk !== 'OUTDOOR'));
+      syncVisibility();
       renderActiveRoute();
       renderRouteSummary(route);
       cursorInfo.textContent = `Route ready (~${route.totalMeters} m). ${NON_EVACUATION_DISCLAIMER.shortLabel}.`;
