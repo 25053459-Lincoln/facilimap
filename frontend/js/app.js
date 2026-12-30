@@ -753,6 +753,7 @@ function syncFacilitiesTo3D() {
   return state.viewSwitcher.postTo3D({
     type: 'sync-facilities',
     facilities: state.facilities,
+    activeCategory: state.activeCategory,
   });
 }
 

@@ -74,6 +74,26 @@
       height: 100dvh;
     }
 
+    .tour-3d-lock-root {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      pointer-events: none;
+    }
+    .tour-3d-lock-root[hidden] { display: none; }
+    .tour-3d-blocker {
+      position: fixed;
+      background: rgba(15, 23, 42, 0.42);
+      pointer-events: auto;
+    }
+    .tour-3d-lock-ring {
+      position: fixed;
+      border-radius: 10px;
+      border: 2.5px solid #3b82f6;
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.35), 0 0 18px rgba(59, 130, 246, 0.75);
+      pointer-events: none;
+      animation: tour-3d-pulse-anim 1.3s ease-in-out infinite;
+    }
     .tour-3d-pulse {
       position: relative;
       z-index: 20;
@@ -2278,18 +2298,78 @@
         );
       }
     }
+    let activeTourLockControl = null;
+    const tourLockRoot = document.createElement('div');
+    tourLockRoot.className = 'tour-3d-lock-root';
+    tourLockRoot.hidden = true;
+    const tourLockBlockers = ['top', 'right', 'bottom', 'left'].map(() => {
+      const div = document.createElement('div');
+      div.className = 'tour-3d-blocker';
+      tourLockRoot.appendChild(div);
+      return div;
+    });
+    const tourLockRing = document.createElement('div');
+    tourLockRing.className = 'tour-3d-lock-ring';
+    tourLockRoot.appendChild(tourLockRing);
+    document.body.appendChild(tourLockRoot);
+
+    function positionTour3dLock(target) {
+      if (!target) {
+        tourLockRoot.hidden = true;
+        return;
+      }
+      const r = target.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) {
+        tourLockRoot.hidden = true;
+        return;
+      }
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const pad = 6;
+      const top = Math.max(0, r.top - pad);
+      const left = Math.max(0, r.left - pad);
+      const right = Math.min(vw, r.right + pad);
+      const bottom = Math.min(vh, r.bottom + pad);
+      tourLockBlockers[0].style.cssText = `top:0;left:0;width:${vw}px;height:${top}px;`;
+      tourLockBlockers[1].style.cssText = `top:${top}px;left:${right}px;width:${Math.max(0, vw - right)}px;height:${Math.max(0, bottom - top)}px;`;
+      tourLockBlockers[2].style.cssText = `top:${bottom}px;left:0;width:${vw}px;height:${Math.max(0, vh - bottom)}px;`;
+      tourLockBlockers[3].style.cssText = `top:${top}px;left:0;width:${left}px;height:${Math.max(0, bottom - top)}px;`;
+      tourLockRing.style.cssText = `top:${top}px;left:${left}px;width:${Math.max(0, right - left)}px;height:${Math.max(0, bottom - top)}px;`;
+      tourLockRoot.hidden = false;
+    }
+
+    function resolveTour3dControl(controlName) {
+      if (!controlName || controlName === 'none') return null;
+      if (controlName === 'panelToggleBtn') return document.getElementById('panelToggleBtn');
+      if (controlName === 'showRouteBtn') return document.getElementById('showRouteBtn');
+      if (controlName.startsWith('floor-')) {
+        return document.querySelector(`.fl-btn[data-floor="${controlName.slice(6)}"]`);
+      }
+      return null;
+    }
+
     function setTour3dHighlight(controlName) {
       document.querySelectorAll('.tour-3d-pulse').forEach(el => el.classList.remove('tour-3d-pulse'));
-      if (!controlName || controlName === 'none') return;
-      let target = null;
-      if (controlName === 'panelToggleBtn') target = document.getElementById('panelToggleBtn');
-      else if (controlName === 'showRouteBtn') target = document.getElementById('showRouteBtn');
-      else if (controlName.startsWith('floor-')) {
-        const fl = controlName.slice(6);
-        target = document.querySelector(`.fl-btn[data-floor="${fl}"]`);
+      activeTourLockControl = (!controlName || controlName === 'none') ? null : controlName;
+      const target = resolveTour3dControl(activeTourLockControl);
+      if (!target) {
+        tourLockRoot.hidden = true;
+        return;
       }
-      if (target) target.classList.add('tour-3d-pulse');
+      target.classList.add('tour-3d-pulse');
+      positionTour3dLock(target);
+      setTimeout(() => {
+        if (activeTourLockControl === controlName) {
+          positionTour3dLock(resolveTour3dControl(activeTourLockControl));
+        }
+      }, 180);
     }
+
+    window.addEventListener('resize', () => {
+      if (activeTourLockControl) {
+        positionTour3dLock(resolveTour3dControl(activeTourLockControl));
+      }
+    });
     let tourOrbitEmitted = false;
     let tourDragStart = null;
     document.addEventListener('pointerdown', e => {
@@ -2642,6 +2722,25 @@
       if (!data || data.source !== 'facilimap-shell') return;
       if (data.type === 'sync-facilities' && Array.isArray(data.facilities)) {
         applyLiveFacilities(data.facilities);
+        if (typeof data.activeCategory === 'string') {
+          const nextCat = data.activeCategory.trim().toLowerCase() === 'all' || !data.activeCategory.trim()
+            ? 'ALL'
+            : data.activeCategory.trim();
+          categoryFilter = nextCat;
+          document.querySelectorAll('.cat-btn').forEach(b => {
+            const isActive = (b.dataset.cat || 'ALL') === nextCat;
+            b.classList.toggle('active', isActive);
+            b.setAttribute('aria-pressed', String(isActive));
+          });
+          rebuildPins();
+          if (nextCat !== 'ALL') {
+            const firstMatch = facilities.find(f => f.category === nextCat);
+            if (firstMatch) {
+              selectedPinId = firstMatch.id;
+              rebuildPins();
+            }
+          }
+        }
       } else if (data.type === 'select-facility') {
         selectExternalFacility(data);
       } else if (data.type === 'show-route') {

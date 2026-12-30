@@ -391,6 +391,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
 
   function finish() {
     clearStepListener();
+    postTo3D('highlight-control', { control: 'none' });
     activeIndex = -1;
     root.hidden = true;
     markDone();
@@ -589,6 +590,7 @@ export function initGuidedTour({ adminDashboard = null, switchView = null } = {}
   }
 
   function start() {
+    postTo3D('highlight-control', { control: 'none' });
     switchView?.('map');
     setTimeout(() => showStep(0), 200);
   }
