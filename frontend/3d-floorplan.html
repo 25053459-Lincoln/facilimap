@@ -2632,8 +2632,9 @@
     });
 
     showRouteBtn.addEventListener('click', () => {
-      const startId = routeStartSelect.value || ROUTE_START_POINTS[0]?.id;
-      const destId = routeDestSelect.value;
+      const fallbackPreset = PRESET_3D_ROUTES.find(p => p.id === presetRouteSelect.value) || PRESET_3D_ROUTES[0];
+      const startId = routeStartSelect.value || fallbackPreset?.startId || ROUTE_START_POINTS[0]?.id;
+      const destId = routeDestSelect.value || routeDestSelect.options[0]?.value || fallbackPreset?.facilityId;
       if (!startId || !destId) return;
       presetRouteSelect.value = '';
       showRouteToDestination(startId, destId);
@@ -2769,7 +2770,19 @@
             }
             if (presetRouteSelect) presetRouteSelect.value = preset.id;
             if (routeStartSelect) routeStartSelect.value = preset.startId;
-            if (routeDestSelect) routeDestSelect.value = String(preset.facilityId);
+            if (routeDestSelect) {
+              routeDestSelect.value = String(preset.facilityId);
+              if (!routeDestSelect.value) {
+                const firstOpt = Array.from(routeDestSelect.options).find(o => o.value);
+                if (firstOpt) {
+                  routeDestSelect.value = firstOpt.value;
+                  const matchingPreset = PRESET_3D_ROUTES.find(p => String(p.facilityId) === String(firstOpt.value));
+                  if (matchingPreset && presetRouteSelect) {
+                    presetRouteSelect.value = matchingPreset.id;
+                  }
+                }
+              }
+            }
           }
         } else if (data.action === 'show-route') {
           const preset = PRESET_3D_ROUTES[0];
