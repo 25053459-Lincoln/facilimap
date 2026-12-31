@@ -47,13 +47,11 @@ export const SEED_DEMO_REPORTS = [
 ];
 
 /**
- * Fetch rejects with TypeError when no HTTP response is available. Do not
- * treat client validation or malformed API responses as offline preview mode.
+ * Only the API client can mark a failed fetch as an offline error. A local
+ * TypeError from rendering or validation must never activate preview mode.
  */
 export function isNetworkError(error) {
-  return error instanceof TypeError && !(
-    Number.isFinite(Number(error.status)) && Number(error.status) > 0
-  );
+  return error?.isNetworkError === true;
 }
 
 export function loadDemoReports(storage = globalThis.sessionStorage) {
