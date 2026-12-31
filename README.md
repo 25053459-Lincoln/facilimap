@@ -64,7 +64,7 @@ New databases already use the T54 schema. For an existing database created befor
 4. Check `http://localhost:3000/api/health` in a browser.
 
 ### 4. Frontend Setup (`/frontend`)
-1. Open `/frontend` using VS Code **Live Server** (port `5500`) or serve it locally:
+1. In a second terminal from the repository root, open `/frontend` using VS Code **Live Server** (port `5500`) or serve it locally:
    ```bash
    cd frontend
    npx serve -l 5173
