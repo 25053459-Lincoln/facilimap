@@ -12,7 +12,7 @@ FaciliMap helps students and staff quickly locate essential campus facilities ar
 ```text
 facilimap/
 ├── frontend/     # Interactive Leaflet.js map UI, search/filter, detail modal, report & admin views
-├── backend/      # REST API server (Node.js/Express or Python/Flask) + upload & auth middleware
+├── backend/      # Node.js/Express REST API + upload & auth middleware
 ├── database/     # SQLite 5-table schema, constraints/indexes, and seed data scripts
 ├── docs/         # Master Data Dictionary, 4-screen wireframes, PDPA & QA documentation
 ├── .gitignore
@@ -26,10 +26,10 @@ facilimap/
 | Service | Default Port | Local URL | Notes |
 |---|---|---|---|
 | **Frontend** | `5173` (or `5500` Live Server) | `http://localhost:5173` | Static HTML/CSS/JS + Leaflet.js + OSM tiles |
-| **Backend API** | `3000` (Express) / `5000` (Flask) | `http://localhost:3000/api` | Configured via `PORT` in `backend/.env` |
+| **Backend API** | `3000` (Express) | `http://localhost:3000/api` | Configured via `PORT` in `backend/.env` |
 | **Database** | File-based (SQLite) | `database/facilimap.db` | Local SQLite file (gitignored; generated via schema + seed) |
 
-> Make sure `CORS_ORIGIN` in `backend/.env` matches your frontend origin (e.g., `http://localhost:5173` or `http://127.0.0.1:5500`), and point frontend `API_BASE_URL` to the active backend port.
+> Make sure `CORS_ORIGIN` in `backend/.env` matches your frontend origin (e.g., `http://localhost:5173` or `http://127.0.0.1:5500`), and set `FACILIMAP_CONFIG.apiBaseUrl` in `frontend/js/config.js` to the active backend URL if needed.
 
 ---
 
@@ -42,29 +42,26 @@ cd facilimap
 git checkout dev
 ```
 
-### 2. Backend Setup (`/backend`)
-1. Copy the environment template:
-   ```bash
-   cd backend
-   cp .env.example .env
-   ```
-2. Update `.env` with your local `PORT`, `DB_PATH=../database/facilimap.db`, `ADMIN_SECRET`, and `CORS_ORIGIN`.
-3. Install dependencies and start the server:
-   - **If Node.js / Express:**
-     ```bash
-     npm install
-     npm run dev
-     ```
-   - **If Python / Flask:**
-     ```bash
-     python3 -m venv .venv
-     source .venv/bin/activate
-     pip install -r requirements.txt
-     python app.py
-     ```
+### 2. Database Setup
+Use Node.js 22.13+ or 24. From the repository root, create the local SQLite file and seed the FCSIT facilities:
 
-### 3. Database Setup (`/database`)
-Run the schema and seed scripts (once created in `T05`–`T13`) to initialize `database/facilimap.db` with the 5 core tables (`USER`, `CATEGORY`, `FACILITY`, `ISSUE_REPORT`, `ADMIN_REVIEW_LOG`) and FCSIT seed facilities.
+```bash
+node database/seed.cjs
+node --test database/test/*.test.cjs
+```
+
+New databases already use the T54 schema. For an existing database created before T54, back it up and follow the migration steps in [database/README.md](database/README.md).
+
+### 3. Backend Setup (`/backend`)
+1. Copy `backend/.env.example` to `backend/.env` (on Windows Command Prompt, from the repository root: `copy backend\.env.example backend\.env`).
+2. Set `DB_PATH=../database/facilimap.db` and `CORS_ORIGIN` to the exact frontend origin. For admin login, configure `ADMIN_EMAIL`, `ADMIN_USER_ID`, one of `ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH`, and `JWT_SECRET` as described in the template. Keep `.env` private.
+3. From `backend/`, install and test dependencies, then start the server:
+   ```bash
+   npm ci
+   npm test
+   npm start
+   ```
+4. Check `http://localhost:3000/api/health` in a browser.
 
 ### 4. Frontend Setup (`/frontend`)
 1. Open `/frontend` using VS Code **Live Server** (port `5500`) or serve it locally:
@@ -95,7 +92,7 @@ Run the schema and seed scripts (once created in `T05`–`T13`) to initialize `d
 3. **Never commit secrets or local DB binaries:**
    - Verify `.env` and `*.db` / `*.sqlite` files are not staged (`git status`).
 4. **Open a Pull Request into `dev`:**
-   - Link the Sprint Tracker Task ID (`T01`–`T50`) in the PR description.
+   - Link the relevant Sprint Tracker Task ID in the PR description.
    - Ensure local app runs cleanly with no console/API errors before requesting review.
    - At least **1 teammate / PM review** is required before merging into `dev` or `main`.
 5. **Delete merged feature branches** after the PR is merged into `dev`.
