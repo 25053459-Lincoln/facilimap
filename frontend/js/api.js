@@ -100,7 +100,15 @@ async function requestJson(
     }
   }
 
-  const response = await fetch(url, init);
+  let response;
+  try {
+    response = await fetch(url, init);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    const networkError = new Error('Unable to reach the API server.', { cause: error });
+    networkError.isNetworkError = true;
+    throw networkError;
+  }
   const payload = await parseJsonSafe(response);
 
   if (!response.ok) {
