@@ -47,15 +47,13 @@ export const SEED_DEMO_REPORTS = [
 ];
 
 /**
- * Returns true ONLY for network/offline errors (no HTTP status code from server).
- * HTTP 400/401/403/404/422/500 responses return false so real API errors propagate.
+ * Fetch rejects with TypeError when no HTTP response is available. Do not
+ * treat client validation or malformed API responses as offline preview mode.
  */
 export function isNetworkError(error) {
-  if (!error) return false;
-  if (Number.isFinite(Number(error.status)) && Number(error.status) > 0) {
-    return false;
-  }
-  return true;
+  return error instanceof TypeError && !(
+    Number.isFinite(Number(error.status)) && Number(error.status) > 0
+  );
 }
 
 export function loadDemoReports(storage = globalThis.sessionStorage) {
